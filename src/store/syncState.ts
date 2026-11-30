@@ -14,6 +14,8 @@ type Stored = LocalRow & SyncFields;
 const table = (name: TableName) => db.table(name) as Table<Stored, string>;
 
 // Last write wins per row, on updatedAt. A pulled row is stored as synced (syncedAt = updatedAt), so it's clean.
+// A server row with the same updatedAt is the same write, and it is taken too: an older app version
+// may have stored that write without the columns it didn't know (a step's project), and the server has them all.
 export function applyPulled(name: TableName, pulled: readonly { updatedAt: string }[]): Promise<void> {
   const rows = pulled as LocalRow[];
   const t = table(name);
@@ -22,10 +24,7 @@ export function applyPulled(name: TableName, pulled: readonly { updatedAt: strin
     const take: Stored[] = [];
     for (const [i, row] of rows.entries()) {
       const mine = local[i];
-      if (!mine || row.updatedAt > mine.updatedAt) take.push({ ...row, syncedAt: row.updatedAt });
-      else if (row.updatedAt === mine.updatedAt && mine.syncedAt !== row.updatedAt) {
-        await t.update(row[KEY[name]] as string, { syncedAt: row.updatedAt });
-      }
+      if (!mine || row.updatedAt >= mine.updatedAt) take.push({ ...row, syncedAt: row.updatedAt });
     }
     await t.bulkPut(take);
   });

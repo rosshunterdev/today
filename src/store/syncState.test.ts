@@ -48,6 +48,14 @@ describe('applyPulled', () => {
     expect(await db.tasks.get('a')).toMatchObject({ dirty: 0 });
   });
 
+  // An old app version stored this step without the project columns it didn't know, as synced.
+  it('takes the server copy of the same write, so a stripped step gets its project back', async () => {
+    const stripped = makeTask({ id: 'a', day: null, updatedAt: T1 });
+    await db.tasks.add({ ...stripped, syncedAt: T1 });
+    await applyPulled('tasks', [{ ...stripped, projectId: 'p1', stage: 'doing', stepPosition: 'a0' }]);
+    expect(await db.tasks.get('a')).toMatchObject({ projectId: 'p1', stage: 'doing', stepPosition: 'a0', dirty: 0, syncedAt: T1 });
+  });
+
   it('applies a delete from another device', async () => {
     await applyPulled('tasks', [makeTask({ id: 'a', updatedAt: T1 })]);
     await applyPulled('tasks', [makeTask({ id: 'a', deleted: true, updatedAt: T2 })]);

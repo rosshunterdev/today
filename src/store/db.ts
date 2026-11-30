@@ -81,14 +81,20 @@ db.version(4)
 
 // v5: projects. A project step is a task with a projectId; its day is null until it is sent to a day,
 // and IndexedDB leaves null out of the day index, so every day query skips it.
-db.version(5).stores({
-  tasks: 'id, day, updatedAt, dirty, projectId',
-  days: 'day, updatedAt, dirty',
-  goals: 'id, week, updatedAt, dirty',
-  weeks: 'week, updatedAt, dirty',
-  meta: 'key',
-  projects: 'id, updatedAt, dirty',
-});
+// An older app version may already have pulled steps and stored them without their project columns,
+// clean, behind the tasks watermark: forgetting that watermark pulls every task once more.
+db.version(5)
+  .stores({
+    tasks: 'id, day, updatedAt, dirty, projectId',
+    days: 'day, updatedAt, dirty',
+    goals: 'id, week, updatedAt, dirty',
+    weeks: 'week, updatedAt, dirty',
+    meta: 'key',
+    projects: 'id, updatedAt, dirty',
+  })
+  .upgrade(async (tx) => {
+    await tx.table('meta').delete('pulled:tasks'); // watermarkKey('tasks') in syncState.ts
+  });
 
 // Every store write already sets updatedAt, so dirtiness follows from it here and no store function changes.
 type Synced = SyncFields & { updatedAt: string };

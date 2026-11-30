@@ -83,4 +83,22 @@ describe('schema v5 upgrade', () => {
     expect(await db.tasks.where('projectId').equals('p1').count()).toBe(0);
     db.close();
   });
+
+  // An older app may have pulled project steps and dropped their project columns: pull every task again once.
+  it('forgets the tasks pull watermark and keeps the rest of meta', async () => {
+    const v4 = new Dexie('today');
+    v4.version(4).stores(V4);
+    await v4.table('meta').bulkPut([
+      { key: 'owner', value: 'user-1' },
+      { key: 'pulled:tasks', value: '2026-11-29T00:00:00.000Z' },
+      { key: 'pulled:goals', value: '2026-11-29T00:00:00.000Z' },
+    ]);
+    v4.close();
+
+    const { db } = await import('./db');
+    expect(await db.meta.get('pulled:tasks')).toBeUndefined();
+    expect(await db.meta.get('owner')).toEqual({ key: 'owner', value: 'user-1' });
+    expect(await db.meta.get('pulled:goals')).toBeDefined();
+    db.close();
+  });
 });
