@@ -63,6 +63,8 @@ export function restoreTask(id: string): Promise<void> {
   return db.transaction('rw', db.tasks, async () => {
     const row = await db.tasks.get(id);
     if (!row) return;
+    // A project step with no day sits only on its board: there is no page position to clash with.
+    if (row.day === null) return patch(id, { deleted: false });
     const live = await listDay(row.day);
     if (!live.some((t) => t.position === row.position)) return patch(id, { deleted: false });
     const before = live.filter((t) => t.position < row.position).pop();

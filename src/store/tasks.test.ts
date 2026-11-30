@@ -1,5 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { db } from './db';
+import { listOldPages } from './pages';
+import { makeTask } from '../test/factories';
 import { listDay, listBetween, addTask, updateText, setIndent, setMark, setDone, setNotes, deleteTask, moveTask, restoreTask, taskToDay } from './tasks';
 
 const DAY = '2026-10-02';
@@ -14,6 +16,20 @@ afterEach(() => {
 });
 
 describe('tasks store', () => {
+  it('keeps undated project steps off every day list', async () => {
+    await addTask(DAY, { text: 'dated' });
+    await db.tasks.add(makeTask({ id: 'step', day: null, projectId: 'p1', stage: 'todo', stepPosition: 'a0', text: 'undated' }));
+    expect(await texts()).toEqual(['dated']);
+    expect((await listBetween('2026-01-01', '2026-12-31')).map((t) => t.text)).toEqual(['dated']);
+    expect(await listOldPages('2026-12-31')).toHaveLength(1);
+  });
+
+  it('restores a deleted step that has no day', async () => {
+    await db.tasks.add(makeTask({ id: 'step', day: null, projectId: 'p1', deleted: true }));
+    await restoreTask('step');
+    expect((await db.tasks.get('step'))!.deleted).toBe(false);
+  });
+
   it('lists the live lines between two days, both included', async () => {
     await addTask('2026-10-01', { text: 'before' });
     await addTask('2026-10-02', { text: 'first' });

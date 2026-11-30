@@ -54,7 +54,7 @@ export function relativeDay(day: string, today: string): string {
 export function dayMarks(tasks: Task[]): Map<string, boolean[]> {
   const marks = new Map<string, boolean[]>();
   for (const t of [...tasks].sort(byPosition)) {
-    if (t.deleted || isHeading(t.text) || (t.text.trim() === '' && !hasNotes(t.notes))) continue;
+    if (t.day === null || t.deleted || isHeading(t.text) || (t.text.trim() === '' && !hasNotes(t.notes))) continue;
     const list = marks.get(t.day);
     if (list) list.push(t.done);
     else marks.set(t.day, [t.done]);

@@ -18,7 +18,7 @@ export async function listOldPages(today: string): Promise<OldPage[]> {
   const skip = new Set(binned);
   const byDay = new Map<string, Task[]>();
   for (const t of earlier) {
-    if (skip.has(t.day)) continue;
+    if (t.day === null || skip.has(t.day)) continue;
     const list = byDay.get(t.day);
     if (list) list.push(t);
     else byDay.set(t.day, [t]);
