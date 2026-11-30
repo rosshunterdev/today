@@ -66,10 +66,11 @@ export function moveGoal(id: string, prevId: string | null, nextId: string | nul
 
 // A moved line is a new row on the other side plus a soft delete here, in one transaction,
 // so a crash can never leave it on both lists or on neither.
+// A project step never becomes a goal (a goal has no project, so it would leave its board for good): null, nothing written.
 export function taskToGoal(taskId: string, week: string, prevId: string | null, nextId: string | null): Promise<Goal | null> {
   return db.transaction('rw', db.tasks, db.goals, async () => {
     const task = await db.tasks.get(taskId);
-    if (!task || task.deleted) return null;
+    if (!task || task.deleted || task.projectId) return null;
     const prev = prevId ? await db.goals.get(prevId) : undefined;
     const next = nextId ? await db.goals.get(nextId) : undefined;
     const now = nowIso();

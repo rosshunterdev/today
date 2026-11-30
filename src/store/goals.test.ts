@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { db } from './db';
 import { addGoal, bringOverGoals, deleteGoal, dismissWeekLeftovers, findWeekLeftovers, goalToTask, listWeek, moveGoal, restoreGoal, setGoalDone, taskToGoal, updateGoalText } from './goals';
 import { addTask, listDay, setDone, setMark } from './tasks';
+import { makeTask } from '../test/factories';
 
 const WEEK = '2026-10-12';
 
@@ -95,6 +96,15 @@ describe('moving between today and the week', () => {
     expect(source!.deleted).toBe(true);
     expect(source!.updatedAt >= goal!.createdAt).toBe(true);
     expect(await listDay(DAY)).toEqual([]);
+  });
+
+  // A goal has no project: the step would leave its board for good.
+  it('refuses to move a project step into the week', async () => {
+    const step = makeTask({ day: DAY, projectId: 'p1', stage: 'doing', stepPosition: 'a0' });
+    await db.tasks.add(step);
+    expect(await taskToGoal(step.id, WEEK, null, null)).toBeNull();
+    expect(await db.tasks.get(step.id)).toMatchObject({ deleted: false, updatedAt: step.updatedAt });
+    expect(await db.goals.count()).toBe(0);
   });
 
   it('keeps a crossed-off task crossed off', async () => {

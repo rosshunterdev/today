@@ -30,10 +30,11 @@ export async function listOldPages(today: string): Promise<OldPage[]> {
     .filter((p) => p.lines.length > 0);
 }
 
+// A project step never becomes a goal, as in taskToGoal: null, nothing written.
 export function pageLineToGoal(id: string, week: string, prevId: string | null, nextId: string | null): Promise<Goal | null> {
   return db.transaction('rw', db.tasks, db.goals, async () => {
     const line = await db.tasks.get(id);
-    if (!line || line.deleted) return null;
+    if (!line || line.deleted || line.projectId) return null;
     const prev = prevId ? await db.goals.get(prevId) : undefined;
     const next = nextId ? await db.goals.get(nextId) : undefined;
     const now = nowIso();
