@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
   DndContext,
@@ -18,6 +18,7 @@ import { addStep, listSteps, moveStep } from '../store/steps';
 import { toBoard, type Column } from '../project/board';
 import { dropTarget } from '../project/drop';
 import { DragDotsIcon } from './icons';
+import { FocusMode } from './FocusMode';
 import { StepCard } from './StepCard';
 import { usePointerCoarse } from './usePointerCoarse';
 import { useSyncedText } from './useSyncedText';
@@ -37,6 +38,9 @@ export function ProjectBoard({ id, today }: { id: string; today: string }) {
   const [show, setShow] = useState<Column>('doing');
   const [draft, setDraft] = useState('');
   const [confirming, setConfirming] = useState(false);
+  const [focusing, setFocusing] = useState(false);
+  const openFocus = useCallback(() => setFocusing(true), []);
+  const closeFocus = useCallback(() => setFocusing(false), []);
   const name = useSyncedText(project?.name ?? '', (next) => void renameProject(id, next));
   const notes = useSyncedText(project?.notes ?? '', (next) => void setProjectNotes(id, next), true);
   const board = toBoard(steps);
@@ -84,9 +88,9 @@ export function ProjectBoard({ id, today }: { id: string; today: string }) {
   const columns = COLUMNS.map((c) => {
     const cards = board[c.id].map((step) =>
       coarse ? (
-        <StepCard key={step.id} step={step} column={c.id} today={today} coarse />
+        <StepCard key={step.id} step={step} column={c.id} today={today} coarse onFocus={openFocus} />
       ) : (
-        <SortableStep key={step.id} step={step} column={c.id} today={today} />
+        <SortableStep key={step.id} step={step} column={c.id} today={today} onFocus={openFocus} />
       ),
     );
     const newStep = c.id === 'todo' && (
@@ -166,6 +170,8 @@ export function ProjectBoard({ id, today }: { id: string; today: string }) {
           {...notes}
         />
       </section>
+
+      {focusing && <FocusMode projectId={id} onExit={closeFocus} />}
     </main>
   );
 }
@@ -219,7 +225,7 @@ function SortableColumn({
 }
 
 // A card that can be dragged by its grip (mouse, or Space then arrow keys).
-function SortableStep({ step, column, today }: { step: Task; column: Column; today: string }) {
+function SortableStep({ step, column, today, onFocus }: { step: Task; column: Column; today: string; onFocus: () => void }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id: step.id,
     data: { column },
@@ -230,6 +236,7 @@ function SortableStep({ step, column, today }: { step: Task; column: Column; tod
       column={column}
       today={today}
       coarse={false}
+      onFocus={onFocus}
       liRef={setNodeRef}
       dragging={isDragging}
       style={{ transform: CSS.Transform.toString(transform), transition }}

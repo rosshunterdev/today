@@ -194,4 +194,15 @@ describe('ProjectBoard', () => {
     expect(await screen.findByText('This project isn’t here.')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Back to Projects' })).toHaveAttribute('href', '#projects');
   });
+
+  it('opens Focus from the Doing card and closes it again', async () => {
+    const user = userEvent.setup();
+    const a = await addStep(id, 'design the logo');
+    await moveStep(a.id, 'doing', null, null);
+    render(<ProjectBoard id={id} today={TODAY} />);
+    await user.click(await screen.findByRole('button', { name: 'Focus' }));
+    expect(await screen.findByRole('dialog', { name: 'Focus' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Exit' }));
+    expect(screen.queryByRole('dialog', { name: 'Focus' })).toBeNull();
+  });
 });

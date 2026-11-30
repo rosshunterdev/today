@@ -1934,3 +1934,47 @@ body:has(.kbd-bar) .slip-region {
     display: none;
   }
 }
+
+/* Focus mode: the one Doing card, alone on the page. */
+.focus {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5rem;
+  padding: 2rem 1.5rem calc(env(safe-area-inset-bottom) + 2rem);
+  background: var(--surface);
+  text-align: center;
+}
+
+.focus-task {
+  max-width: 32rem;
+  margin: 0;
+  color: var(--title);
+  font: 400 2rem/1.25 var(--serif);
+}
+
+.focus-ask {
+  color: var(--secondary);
+  font: 400 1.25rem/1.4 var(--serif);
+}
+
+.focus-pick {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+.focus-exit {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 1rem);
+  right: 1rem;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+}
