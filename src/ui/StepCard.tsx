@@ -1,8 +1,8 @@
-import { useState } from 'react';
 import type { Task } from '../model';
 import type { Column } from '../project/board';
 import { moveStep, sendToToday } from '../store/steps';
 import { deleteTask, updateText } from '../store/tasks';
+import { useSyncedText } from './useSyncedText';
 
 const LABEL: Record<Column, string> = { todo: 'To Do', doing: 'Doing', done: 'Done' };
 
@@ -22,7 +22,7 @@ export function StepCard({
   onFocus?: () => void;
   handle?: React.ReactNode; // Task 7's drag handle
 }) {
-  const [text, setText] = useState(step.text);
+  const words = useSyncedText(step.text, (next) => void updateText(step.id, next));
   const onToday = step.day === today;
   return (
     <li className="step-card" data-column={column}>
@@ -31,9 +31,7 @@ export function StepCard({
         <input
           className="step-text"
           aria-label="Step"
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          onBlur={() => text !== step.text && void updateText(step.id, text)}
+          {...words}
         />
         <button type="button" className="step-delete" aria-label={`Delete ${step.text}`} onClick={() => void deleteTask(step.id)}>
           <span aria-hidden="true">×</span>

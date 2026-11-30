@@ -6,7 +6,7 @@ import { ProjectBoard } from './ProjectBoard';
 import { db } from '../store/db';
 import { addProject } from '../store/projects';
 import { addStep, moveStep } from '../store/steps';
-import { listDay } from '../store/tasks';
+import { listDay, updateText } from '../store/tasks';
 import { mockPointerCoarse } from '../test/media';
 
 const TODAY = '2026-11-30';
@@ -83,6 +83,54 @@ describe('ProjectBoard', () => {
     expect((await db.tasks.get(a.id))!.text).toBe('fixed');
     await user.click(await screen.findByRole('button', { name: 'Delete fixed' }));
     expect((await db.tasks.get(a.id))!.deleted).toBe(true);
+  });
+
+  it('keeps focus on the next control after a card saves', async () => {
+    const user = userEvent.setup();
+    const a = await addStep(id, 'typo');
+    render(<ProjectBoard id={id} today={TODAY} />);
+    const input = await screen.findByDisplayValue('typo');
+    await user.clear(input);
+    await user.type(input, 'fixed');
+    await user.tab();
+    await vi.waitFor(async () => expect((await db.tasks.get(a.id))!.text).toBe('fixed'));
+    // The card must not remount on save: the Delete button keeps the focus the tab gave it.
+    expect(await screen.findByRole('button', { name: 'Delete fixed' })).toHaveFocus();
+  });
+
+  it('shows words changed elsewhere, unless the card is being typed in', async () => {
+    const user = userEvent.setup();
+    const a = await addStep(id, 'one');
+    render(<ProjectBoard id={id} today={TODAY} />);
+    const input = await screen.findByDisplayValue('one');
+    await updateText(a.id, 'two');
+    expect(await screen.findByDisplayValue('two')).toBeInTheDocument();
+    await user.click(input);
+    await user.type(input, ' more');
+    await updateText(a.id, 'three');
+    await vi.waitFor(async () => expect((await db.tasks.get(a.id))!.text).toBe('three'));
+    expect(input).toHaveValue('two more');
+  });
+
+  it('does not save a card with its words cleared', async () => {
+    const user = userEvent.setup();
+    const a = await addStep(id, 'typo');
+    render(<ProjectBoard id={id} today={TODAY} />);
+    const input = await screen.findByDisplayValue('typo');
+    await user.clear(input);
+    await user.tab();
+    expect((await db.tasks.get(a.id))!.text).toBe('typo');
+    expect(input).toHaveValue('typo');
+  });
+
+  it('does not save an empty project name', async () => {
+    const user = userEvent.setup();
+    render(<ProjectBoard id={id} today={TODAY} />);
+    const name = await screen.findByRole('textbox', { name: 'Project name' });
+    await user.clear(name);
+    await user.tab();
+    expect((await db.projects.get(id))!.name).toBe('Vonuts');
+    expect(name).toHaveValue('Vonuts');
   });
 
   it('keeps notes and renames the project', async () => {

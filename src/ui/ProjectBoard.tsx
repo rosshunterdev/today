@@ -5,6 +5,7 @@ import { addStep, listSteps } from '../store/steps';
 import { toBoard, type Column } from '../project/board';
 import { StepCard } from './StepCard';
 import { usePointerCoarse } from './usePointerCoarse';
+import { useSyncedText } from './useSyncedText';
 
 const COLUMNS: { id: Column; label: string }[] = [
   { id: 'todo', label: 'To Do' },
@@ -21,6 +22,8 @@ export function ProjectBoard({ id, today }: { id: string; today: string }) {
   const [show, setShow] = useState<Column>('doing');
   const [draft, setDraft] = useState('');
   const [confirming, setConfirming] = useState(false);
+  const name = useSyncedText(project?.name ?? '', (next) => void renameProject(id, next));
+  const notes = useSyncedText(project?.notes ?? '', (next) => void setProjectNotes(id, next), true);
   const board = toBoard(steps);
 
   if (project === null) return <main className="page board" />; // still loading
@@ -60,9 +63,7 @@ export function ProjectBoard({ id, today }: { id: string; today: string }) {
           <input
             className="board-name"
             aria-label="Project name"
-            defaultValue={project.name}
-            key={project.name}
-            onBlur={(e) => e.target.value.trim() && e.target.value !== project.name && void renameProject(id, e.target.value.trim())}
+            {...name}
           />
         </h1>
         <div className="board-tools">
@@ -95,7 +96,7 @@ export function ProjectBoard({ id, today }: { id: string; today: string }) {
             <h2>{c.label}</h2>
             <ul>
               {board[c.id].map((step) => (
-                <StepCard key={step.id + step.updatedAt} step={step} column={c.id} today={today} coarse={coarse} />
+                <StepCard key={step.id} step={step} column={c.id} today={today} coarse={coarse} />
               ))}
             </ul>
             {c.id === 'todo' && (
@@ -116,8 +117,7 @@ export function ProjectBoard({ id, today }: { id: string; today: string }) {
         <h2>Notes</h2>
         <textarea
           aria-label="Notes"
-          defaultValue={project.notes}
-          onBlur={(e) => e.target.value !== project.notes && void setProjectNotes(id, e.target.value)}
+          {...notes}
         />
       </section>
     </main>
