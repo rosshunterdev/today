@@ -7,17 +7,25 @@ import { toBoard } from '../project/board';
 export function FocusMode({ projectId, onExit }: { projectId: string; onExit: () => void }) {
   const steps = useLiveQuery(() => listSteps(projectId), [projectId]);
   const exitRef = useRef<HTMLButtonElement>(null);
+  const firstPickRef = useRef<HTMLButtonElement>(null);
+  const board = steps && toBoard(steps);
+  const doing = board?.doing[0];
+  const mode = !board ? 'loading' : doing ? 'doing' : board.todo.length > 0 ? 'pick' : 'clear';
 
   useEffect(() => {
-    exitRef.current?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onExit();
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !e.defaultPrevented && onExit();
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onExit]);
 
-  if (!steps) return null;
-  const board = toBoard(steps);
-  const doing = board.doing[0];
+  // Focus follows the screen: the picker's first card when choosing, otherwise Exit. Runs once the steps have
+  // loaded, and again whenever the screen changes (the button that was clicked has just unmounted).
+  useEffect(() => {
+    if (mode === 'loading') return;
+    (mode === 'pick' ? firstPickRef : exitRef).current?.focus();
+  }, [mode]);
+
+  if (!board) return null;
 
   return (
     <div className="focus" role="dialog" aria-modal="true" aria-label="Focus">
@@ -32,9 +40,9 @@ export function FocusMode({ projectId, onExit }: { projectId: string; onExit: ()
         <>
           <p className="focus-ask">What’s next?</p>
           <ul className="focus-pick">
-            {board.todo.map((t) => (
+            {board.todo.map((t, i) => (
               <li key={t.id}>
-                <button type="button" className="pill" onClick={() => void moveStep(t.id, 'doing', null, null)}>
+                <button ref={i === 0 ? firstPickRef : undefined} type="button" className="pill" onClick={() => void moveStep(t.id, 'doing', null, null)}>
                   {t.text}
                 </button>
               </li>

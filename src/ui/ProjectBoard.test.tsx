@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ProjectBoard } from './ProjectBoard';
 import { db } from '../store/db';
@@ -205,4 +205,40 @@ describe('ProjectBoard', () => {
     await user.click(screen.getByRole('button', { name: 'Exit' }));
     expect(screen.queryByRole('dialog', { name: 'Focus' })).toBeNull();
   });
+
+  it('makes the board inert while Focus is open', async () => {
+    const user = userEvent.setup();
+    const a = await addStep(id, 'design the logo');
+    await moveStep(a.id, 'doing', null, null);
+    render(<ProjectBoard id={id} today={TODAY} />);
+    await user.click(await screen.findByRole('button', { name: 'Focus' }));
+    await screen.findByRole('dialog', { name: 'Focus' });
+    expect(screen.getByLabelText('New step').closest('[inert]')).not.toBeNull();
+    expect(screen.getByRole('dialog', { name: 'Focus' }).closest('[inert]')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Exit' }));
+    expect(screen.getByLabelText('New step').closest('[inert]')).toBeNull();
+  });
+
+  it('returns focus to the Focus button when Focus closes', async () => {
+    const user = userEvent.setup();
+    const a = await addStep(id, 'design the logo');
+    await moveStep(a.id, 'doing', null, null);
+    render(<ProjectBoard id={id} today={TODAY} />);
+    await user.click(await screen.findByRole('button', { name: 'Focus' }));
+    await screen.findByRole('dialog', { name: 'Focus' });
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Focus' })).toHaveFocus());
+  });
+
+  it('returns focus to the Projects link when the Doing card is gone after Focus', async () => {
+    const user = userEvent.setup();
+    const a = await addStep(id, 'design the logo');
+    await moveStep(a.id, 'doing', null, null);
+    render(<ProjectBoard id={id} today={TODAY} />);
+    await user.click(await screen.findByRole('button', { name: 'Focus' }));
+    await user.click(await screen.findByRole('button', { name: 'Done' }));
+    await user.click(await screen.findByRole('button', { name: 'Exit' }));
+    await waitFor(() => expect(screen.getByRole('link', { name: '← Projects' })).toHaveFocus());
+  });
 });
+

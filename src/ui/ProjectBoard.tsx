@@ -1,4 +1,4 @@
-import { useCallback, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
   DndContext,
@@ -39,8 +39,22 @@ export function ProjectBoard({ id, today }: { id: string; today: string }) {
   const [draft, setDraft] = useState('');
   const [confirming, setConfirming] = useState(false);
   const [focusing, setFocusing] = useState(false);
-  const openFocus = useCallback(() => setFocusing(true), []);
+  const opener = useRef<HTMLElement | null>(null);
+  const backRef = useRef<HTMLAnchorElement>(null);
+  const openFocus = useCallback(() => {
+    opener.current = document.activeElement as HTMLElement | null; // the Focus button that was pressed
+    setFocusing(true);
+  }, []);
   const closeFocus = useCallback(() => setFocusing(false), []);
+
+  // When Focus closes, focus goes back to the Focus button. If that card has since been finished it is gone,
+  // so fall back to the "← Projects" link: always on screen, and it won't raise a phone keyboard.
+  useEffect(() => {
+    if (focusing || !opener.current) return;
+    const target = opener.current.isConnected ? opener.current : backRef.current;
+    opener.current = null;
+    target?.focus();
+  }, [focusing]);
   const name = useSyncedText(project?.name ?? '', (next) => void renameProject(id, next));
   const notes = useSyncedText(project?.notes ?? '', (next) => void setProjectNotes(id, next), true);
   const board = toBoard(steps);
@@ -116,39 +130,40 @@ export function ProjectBoard({ id, today }: { id: string; today: string }) {
 
   return (
     <main className="page board">
-      <header className="board-head">
-        <a className="board-back" href="#projects">
-          ← Projects
-        </a>
-        <h1>
-          <input
-            className="board-name"
-            aria-label="Project name"
-            {...name}
-          />
-        </h1>
-        <div className="board-tools">
-          <button type="button" className="pill" onClick={() => void archiveProject(id).then(() => (window.location.hash = '#projects'))}>
-            Archive
-          </button>
-          <button
-            type="button"
-            className="pill board-delete"
-            data-confirm={confirming}
-            onClick={() => void remove()}
-            onBlur={() => setConfirming(false)}
-          >
-            {confirming ? 'Confirm delete project' : 'Delete project'}
-          </button>
-        </div>
-      </header>
+      <div inert={focusing}>
+        <header className="board-head">
+          <a ref={backRef} className="board-back" href="#projects">
+            ← Projects
+          </a>
+          <h1>
+            <input
+              className="board-name"
+              aria-label="Project name"
+              {...name}
+            />
+          </h1>
+          <div className="board-tools">
+            <button type="button" className="pill" onClick={() => void archiveProject(id).then(() => (window.location.hash = '#projects'))}>
+              Archive
+            </button>
+            <button
+              type="button"
+              className="pill board-delete"
+              data-confirm={confirming}
+              onClick={() => void remove()}
+              onBlur={() => setConfirming(false)}
+            >
+              {confirming ? 'Confirm delete project' : 'Delete project'}
+            </button>
+          </div>
+        </header>
 
-      <div className="board-tabs" role="tablist" aria-label="Columns">
-        {COLUMNS.map((c) => (
-          <button key={c.id} type="button" role="tab" aria-selected={show === c.id} onClick={() => setShow(c.id)}>
-            {c.label}
-          </button>
-        ))}
+        <div className="board-tabs" role="tablist" aria-label="Columns">
+          {COLUMNS.map((c) => (
+            <button key={c.id} type="button" role="tab" aria-selected={show === c.id} onClick={() => setShow(c.id)}>
+              {c.label}
+            </button>
+          ))}
       </div>
 
       {coarse ? (
@@ -170,6 +185,7 @@ export function ProjectBoard({ id, today }: { id: string; today: string }) {
           {...notes}
         />
       </section>
+      </div>
 
       {focusing && <FocusMode projectId={id} onExit={closeFocus} />}
     </main>

@@ -1950,7 +1950,7 @@ body:has(.kbd-bar) .slip-region {
   text-align: center;
 }
 
-.focus-task {
+.focus .focus-task {
   max-width: 32rem;
   margin: 0;
   color: var(--title);
