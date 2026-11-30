@@ -54,7 +54,18 @@ export const updateText = (id: string, text: string) => patch(id, { text });
 export const setIndent = (id: string, indent: 0 | 1) => patch(id, { indent });
 export const setMark = (id: string, mark: Mark) => patch(id, { mark });
 export const setNotes = (id: string, notes: string) => patch(id, { notes });
-export const setDone = (id: string, done: boolean) => patch(id, { done, doneAt: done ? nowIso() : null });
+// Uncrossing a project step puts it back at the top of To Do: it never pushes out the current Doing card.
+export function setDone(id: string, done: boolean): Promise<void> {
+  return db.transaction('rw', db.tasks, async () => {
+    const row = await db.tasks.get(id);
+    if (!row) return;
+    if (done || !row.projectId) return patch(id, { done, doneAt: done ? nowIso() : null });
+    const todo = (await db.tasks.where('projectId').equals(row.projectId).toArray())
+      .filter((t) => !t.deleted && !t.done && t.stage !== 'doing' && t.id !== id)
+      .sort((a, b) => ((a.stepPosition ?? '') < (b.stepPosition ?? '') ? -1 : 1));
+    await patch(id, { done: false, doneAt: null, stage: 'todo', stepPosition: positionBetween(null, todo[0]?.stepPosition ?? null) });
+  });
+}
 export const deleteTask = (id: string) => patch(id, { deleted: true });
 
 // A binned line goes back where it was. A line written since may have been given that same place,

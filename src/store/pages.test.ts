@@ -3,6 +3,7 @@ import { db } from './db';
 import { binPage, listOldPages, pageLineToGoal, pageLineToTodayEnd } from './pages';
 import { addTask, deleteTask, listDay, restoreTask, setDone, setMark, taskToDay } from './tasks';
 import { addGoal, listWeek } from './goals';
+import { makeTask } from '../test/factories';
 
 const TODAY = '2026-10-20';
 const FRI = '2026-10-16';
@@ -77,6 +78,14 @@ describe('binPage', () => {
     expect(await db.days.get(FRI)).toMatchObject({ binned: true });
     expect((await db.tasks.get(open.id))!.deleted).toBe(true);
     expect(await listOldPages(TODAY)).toEqual([]);
+  });
+
+  it('binning a page takes a project step off the page but keeps it on its board', async () => {
+    await db.tasks.add(makeTask({ id: 'step', day: '2026-10-01', projectId: 'p1', stage: 'doing', stepPosition: 'a0' }));
+    await binPage('2026-10-01');
+    const row = (await db.tasks.get('step'))!;
+    expect(row.deleted).toBe(false);
+    expect(row.day).toBeNull();
   });
 });
 

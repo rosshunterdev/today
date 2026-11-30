@@ -69,7 +69,10 @@ export function binPage(day: string): Promise<void> {
   return db.transaction('rw', db.tasks, db.days, async () => {
     const now = nowIso();
     const lines = pageLines(await db.tasks.where('day').equals(day).toArray(), day);
-    for (const line of lines) await db.tasks.update(line.id, { deleted: true, updatedAt: now });
+    // A project step leaves the page but stays on its board, unscheduled.
+    for (const line of lines) {
+      await db.tasks.update(line.id, line.projectId ? { day: null, updatedAt: now } : { deleted: true, updatedAt: now });
+    }
     await db.days.put({ day, binned: true, updatedAt: now });
   });
 }
