@@ -207,9 +207,9 @@ Rule: nothing ever stops the user writing.
 
 ## 8. Testing
 
-1. **Unit (Vitest):** `day` (04:00 boundary both sides, old page lines either side of the day end), `order` (positions between, before first, after last, many inserts), `sync` merge (newer wins, deletes propagate), heading detection (`# ` and trailing `:`, a symbol alone is not a heading, `#1` is not a heading), old page lines with headings, the calendar (whole weeks from Monday, each day's marks).
-2. **Component (Vitest + Testing Library):** Enter creates a line, Tab/Shift+Tab indents, Backspace on empty line deletes, horizontal drag/swipe toggles crossed-off, click places cursor, old pages cross off and bin, the calendar (pick a day, write on a coming day, past days read only, arrow keys).
-3. **End-to-end (Playwright):** write tasks, cross one off, reload, state persists; a line written in the calendar is on today's page when its day comes. Also used for screenshot verification. To be added once there is UI (user to confirm).
+1. **Unit (Vitest):** `day` (04:00 boundary both sides, old page lines either side of the day end), `order` (positions between, before first, after last, many inserts), `sync` merge (newer wins, deletes propagate), heading detection (`# ` and trailing `:`, a symbol alone is not a heading, `#1` is not a heading), old page lines with headings, the calendar (whole weeks from Monday, each day's marks), projects (the Doing limit, → Today, cross off and uncross, undated steps kept off Today, the Calendar and old pages, next task, archive and delete).
+2. **Component (Vitest + Testing Library):** Enter creates a line, Tab/Shift+Tab indents, Backspace on empty line deletes, horizontal drag/swipe toggles crossed-off, click places cursor, old pages cross off and bin, the calendar (pick a day, write on a coming day, past days read only, arrow keys), the project overview and board (columns, phone tabs and Move menu, Focus).
+3. **End-to-end (Playwright):** write tasks, cross one off, reload, state persists; a line written in the calendar is on today's page when its day comes; a project step goes from a board's To Do to Doing, through Focus and → Today, is crossed off on Today and ends in Done, on desktop and phone. Also used for screenshot verification. To be added once there is UI (user to confirm).
 4. **Manual device pass:** install on phone and laptop; airplane mode, edit, reconnect; both devices match.
 
 ## 9. Open questions

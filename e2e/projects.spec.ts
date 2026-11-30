@@ -32,7 +32,9 @@ test('a project step goes from the board to today and back to Done', async ({ pa
   } else {
     // Drag the card by its handle into the Doing column. The mouse needs several moves past the 4px threshold.
     const from = await center(page.getByRole('button', { name: 'Reorder design the logo', exact: true }));
-    const to = await center(column(page, 'Doing'));
+    // Aim left of the column's middle: the dragged card's rectangle is offset from the pointer by the handle's distance from the card's centre.
+    const doing = (await column(page, 'Doing').boundingBox())!;
+    const to = { x: doing.x + doing.width * 0.35, y: doing.y + doing.height / 2 };
     await page.mouse.move(from.x, from.y);
     await page.mouse.down();
     await page.mouse.move(from.x + 8, from.y, { steps: 4 });
@@ -40,7 +42,10 @@ test('a project step goes from the board to today and back to Done', async ({ pa
     await page.mouse.up();
   }
   await expect(step(page, 'Doing')).toHaveValue('design the logo');
+  // Phones show one column at a time: look at To Do, then come back to Doing for the screenshot and Focus.
+  if (phone) await page.getByRole('tab', { name: 'To Do', exact: true }).click();
   await expect(step(page, 'To Do')).toHaveValue('pick a font');
+  if (phone) await page.getByRole('tab', { name: 'Doing', exact: true }).click();
   await page.screenshot({ path: `e2e/screenshots/${testInfo.project.name}-board.png`, animations: 'disabled' });
 
   await page.getByRole('button', { name: 'Focus', exact: true }).click();
