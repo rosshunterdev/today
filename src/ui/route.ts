@@ -5,7 +5,14 @@ export function routeFromHash(hash: string): Route {
   if (hash === '#calendar') return { view: 'calendar' };
   if (hash === '#projects') return { view: 'projects' };
   const m = /^#project\/(.+)$/.exec(hash);
-  if (m) return { view: 'project', id: decodeURIComponent(m[1]) };
+  if (m) {
+    // A malformed escape (such as "100%") would throw and blank the app, so fall back to the overview.
+    try {
+      return { view: 'project', id: decodeURIComponent(m[1]) };
+    } catch {
+      return { view: 'projects' };
+    }
+  }
   if (hash === '#project/') return { view: 'projects' };
   return { view: 'today' };
 }

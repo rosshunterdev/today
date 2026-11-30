@@ -10,7 +10,7 @@ const LINKS: { view: View; label: string }[] = [
 ];
 
 // The FOCUS header: the wordmark, the views, and the app's two switches.
-// The links are real ones (#today, #calendar), so back and forward move between views.
+// The links are real ones (#today, #calendar, #projects), so back and forward move between views.
 export function AppHeader({ view, onView }: { view: View; onView: (view: View) => void }) {
   return (
     <header className="app-header">

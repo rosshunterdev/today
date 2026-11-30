@@ -9,6 +9,7 @@ describe('route', () => {
     ['#projects', { view: 'projects' }],
     ['#project/abc-123', { view: 'project', id: 'abc-123' }],
     ['#project/', { view: 'projects' }],
+    ['#project/100%', { view: 'projects' }],
     ['#nonsense', { view: 'today' }],
   ])('%s', (hash, route) => {
     expect(routeFromHash(hash)).toEqual(route);
