@@ -1,0 +1,15 @@
+export type Route = { view: 'today' } | { view: 'calendar' } | { view: 'projects' } | { view: 'project'; id: string };
+
+// The view is kept in the address, so reload, back and forward work. No hash means today.
+export function routeFromHash(hash: string): Route {
+  if (hash === '#calendar') return { view: 'calendar' };
+  if (hash === '#projects') return { view: 'projects' };
+  const m = /^#project\/(.+)$/.exec(hash);
+  if (m) return { view: 'project', id: decodeURIComponent(m[1]) };
+  if (hash === '#project/') return { view: 'projects' };
+  return { view: 'today' };
+}
+
+export function hashFor(route: Route): string {
+  return route.view === 'project' ? `#project/${encodeURIComponent(route.id)}` : `#${route.view}`;
+}

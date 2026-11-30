@@ -1,11 +1,12 @@
 import { CloudButton } from './CloudButton';
 import { ThemeSwitch } from './ThemeSwitch';
 
-export type View = 'today' | 'calendar';
+export type View = 'today' | 'calendar' | 'projects';
 
 const LINKS: { view: View; label: string }[] = [
   { view: 'today', label: 'Today' },
   { view: 'calendar', label: 'Calendar' },
+  { view: 'projects', label: 'Projects' },
 ];
 
 // The FOCUS header: the wordmark, the views, and the app's two switches.
