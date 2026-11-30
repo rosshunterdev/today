@@ -54,6 +54,21 @@ describe('ProjectBoard', () => {
     expect(within(column('To Do')).getByDisplayValue('a')).toBeInTheDocument();
   });
 
+  it('shows reorder handles and no Move menu on mouse devices', async () => {
+    mockPointerCoarse(false);
+    await addStep(id, 'a');
+    render(<ProjectBoard id={id} today={TODAY} />);
+    expect(await screen.findByRole('button', { name: 'Reorder a' })).toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Move a' })).toBeNull();
+  });
+
+  it('shows no reorder handle on touch devices', async () => {
+    await addStep(id, 'a');
+    render(<ProjectBoard id={id} today={TODAY} />);
+    await screen.findByRole('combobox', { name: 'Move a' });
+    expect(screen.queryByRole('button', { name: 'Reorder a' })).toBeNull();
+  });
+
   it('sends the Doing card to today', async () => {
     const user = userEvent.setup();
     const a = await addStep(id, 'design the logo');

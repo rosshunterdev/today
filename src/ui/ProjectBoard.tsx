@@ -1,8 +1,23 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
+import {
+  DndContext,
+  KeyboardSensor,
+  MouseSensor,
+  closestCorners,
+  useDroppable,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from '@dnd-kit/core';
+import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
+import type { Task } from '../model';
 import { archiveProject, deleteProject, getProject, renameProject, setProjectNotes } from '../store/projects';
-import { addStep, listSteps } from '../store/steps';
+import { addStep, listSteps, moveStep } from '../store/steps';
 import { toBoard, type Column } from '../project/board';
+import { dropTarget } from '../project/drop';
+import { DragDotsIcon } from './icons';
 import { StepCard } from './StepCard';
 import { usePointerCoarse } from './usePointerCoarse';
 import { useSyncedText } from './useSyncedText';
@@ -25,6 +40,10 @@ export function ProjectBoard({ id, today }: { id: string; today: string }) {
   const name = useSyncedText(project?.name ?? '', (next) => void renameProject(id, next));
   const notes = useSyncedText(project?.notes ?? '', (next) => void setProjectNotes(id, next), true);
   const board = toBoard(steps);
+  const sensors = useSensors(
+    useSensor(MouseSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
 
   if (project === null) return <main className="page board" />; // still loading
   if (!project || project.deleted) {
@@ -52,6 +71,44 @@ export function ProjectBoard({ id, today }: { id: string; today: string }) {
     await deleteProject(id);
     window.location.hash = '#projects';
   }
+
+  function onDragEnd({ active, over }: DragEndEvent) {
+    if (!over) return;
+    const column = over.data.current?.column as Column | undefined;
+    if (!column) return;
+    const overId = String(over.id).startsWith('column:') ? null : String(over.id);
+    const target = dropTarget(board, String(active.id), { column, id: overId });
+    if (target) void moveStep(String(active.id), target.to, target.prevId, target.nextId);
+  }
+
+  const columns = COLUMNS.map((c) => {
+    const cards = board[c.id].map((step) =>
+      coarse ? (
+        <StepCard key={step.id} step={step} column={c.id} today={today} coarse />
+      ) : (
+        <SortableStep key={step.id} step={step} column={c.id} today={today} />
+      ),
+    );
+    const newStep = c.id === 'todo' && (
+      <input
+        className="step-new"
+        aria-label="New step"
+        placeholder="+ Add a step"
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        onKeyDown={(e) => e.key === 'Enter' && void add()}
+      />
+    );
+    return coarse ? (
+      <ColumnFrame key={c.id} column={c.id} label={c.label} footer={newStep}>
+        {cards}
+      </ColumnFrame>
+    ) : (
+      <SortableColumn key={c.id} column={c.id} label={c.label} ids={board[c.id].map((t) => t.id)} footer={newStep}>
+        {cards}
+      </SortableColumn>
+    );
+  });
 
   return (
     <main className="page board">
@@ -90,28 +147,17 @@ export function ProjectBoard({ id, today }: { id: string; today: string }) {
         ))}
       </div>
 
-      <div className="board-columns" data-show={show}>
-        {COLUMNS.map((c) => (
-          <section key={c.id} className="board-column" data-column={c.id} aria-label={c.label}>
-            <h2>{c.label}</h2>
-            <ul>
-              {board[c.id].map((step) => (
-                <StepCard key={step.id} step={step} column={c.id} today={today} coarse={coarse} />
-              ))}
-            </ul>
-            {c.id === 'todo' && (
-              <input
-                className="step-new"
-                aria-label="New step"
-                placeholder="+ Add a step"
-                value={draft}
-                onChange={(e) => setDraft(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && void add()}
-              />
-            )}
-          </section>
-        ))}
-      </div>
+      {coarse ? (
+        <div className="board-columns" data-show={show}>
+          {columns}
+        </div>
+      ) : (
+        <DndContext sensors={sensors} collisionDetection={closestCorners} onDragEnd={onDragEnd}>
+          <div className="board-columns" data-show={show}>
+            {columns}
+          </div>
+        </DndContext>
+      )}
 
       <section className="board-notes" aria-label="Project notes">
         <h2>Notes</h2>
@@ -121,5 +167,77 @@ export function ProjectBoard({ id, today }: { id: string; today: string }) {
         />
       </section>
     </main>
+  );
+}
+
+function ColumnFrame({
+  column,
+  label,
+  footer,
+  children,
+  frameRef,
+  over,
+}: {
+  column: Column;
+  label: string;
+  footer: ReactNode;
+  children: ReactNode;
+  frameRef?: (node: HTMLElement | null) => void;
+  over?: boolean;
+}) {
+  return (
+    <section ref={frameRef} className="board-column" data-column={column} data-over={over} aria-label={label}>
+      <h2>{label}</h2>
+      <ul>{children}</ul>
+      {footer}
+    </section>
+  );
+}
+
+// A column cards can be dropped on, including when it is empty. Only used on mouse devices, inside the DndContext.
+function SortableColumn({
+  column,
+  label,
+  ids,
+  footer,
+  children,
+}: {
+  column: Column;
+  label: string;
+  ids: string[];
+  footer: ReactNode;
+  children: ReactNode;
+}) {
+  const { setNodeRef, isOver } = useDroppable({ id: 'column:' + column, data: { column } });
+  return (
+    <SortableContext items={ids} strategy={verticalListSortingStrategy}>
+      <ColumnFrame column={column} label={label} footer={footer} frameRef={setNodeRef} over={isOver}>
+        {children}
+      </ColumnFrame>
+    </SortableContext>
+  );
+}
+
+// A card that can be dragged by its grip (mouse, or Space then arrow keys).
+function SortableStep({ step, column, today }: { step: Task; column: Column; today: string }) {
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
+    id: step.id,
+    data: { column },
+  });
+  return (
+    <StepCard
+      step={step}
+      column={column}
+      today={today}
+      coarse={false}
+      liRef={setNodeRef}
+      dragging={isDragging}
+      style={{ transform: CSS.Transform.toString(transform), transition }}
+      handle={
+        <button type="button" className="step-handle" ref={setActivatorNodeRef} aria-label={`Reorder ${step.text}`} {...attributes} {...listeners}>
+          <DragDotsIcon />
+        </button>
+      }
+    />
   );
 }

@@ -14,18 +14,24 @@ export function StepCard({
   coarse,
   onFocus,
   handle,
+  liRef,
+  style,
+  dragging,
 }: {
   step: Task;
   column: Column;
   today: string;
   coarse: boolean;
   onFocus?: () => void;
-  handle?: React.ReactNode; // Task 7's drag handle
+  handle?: React.ReactNode; // the drag grip, on mouse devices
+  liRef?: (node: HTMLLIElement | null) => void; // set by the sortable wrapper
+  style?: React.CSSProperties;
+  dragging?: boolean;
 }) {
   const words = useSyncedText(step.text, (next) => void updateText(step.id, next));
   const onToday = step.day === today;
   return (
-    <li className="step-card" data-column={column}>
+    <li ref={liRef} className="step-card" data-column={column} data-dragging={dragging} style={style}>
       <div className="step-row">
         {handle}
         <input

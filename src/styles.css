@@ -1807,6 +1807,43 @@ body:has(.kbd-bar) .slip-region {
   min-width: 0;
 }
 
+.step-handle {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.5rem;
+  min-height: 2rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--faint);
+  cursor: grab;
+}
+
+.step-handle svg {
+  width: 0.5rem;
+  height: 0.875rem;
+  fill: currentColor;
+}
+
+.step-handle:focus-visible {
+  outline: 2px solid var(--clay);
+  outline-offset: 2px;
+  border-radius: 0.25rem;
+}
+
+.step-card[data-dragging='true'] {
+  position: relative;
+  z-index: 1;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.15);
+  opacity: 0.9;
+}
+
+.board-column[data-over='true'] {
+  border-color: var(--clay);
+}
+
 .step-text,
 .step-new {
   flex: 1;
