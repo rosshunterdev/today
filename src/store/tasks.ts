@@ -60,11 +60,17 @@ export function setDone(id: string, done: boolean): Promise<void> {
     const row = await db.tasks.get(id);
     if (!row) return;
     if (done || !row.projectId) return patch(id, { done, doneAt: done ? nowIso() : null });
-    const todo = (await db.tasks.where('projectId').equals(row.projectId).toArray())
-      .filter((t) => !t.deleted && !t.done && t.stage !== 'doing' && t.id !== id)
-      .sort((a, b) => ((a.stepPosition ?? '') < (b.stepPosition ?? '') ? -1 : 1));
-    await patch(id, { done: false, doneAt: null, stage: 'todo', stepPosition: positionBetween(null, todo[0]?.stepPosition ?? null) });
+    if (!row.done) return; // an open step is not uncrossed: a Doing card stays Doing
+    await patch(id, { done: false, doneAt: null, stage: 'todo', stepPosition: await topOfTodo(row.projectId, id) });
   });
+}
+
+// A place above every open To Do card of a project (leaving out one step, the one being placed).
+async function topOfTodo(projectId: string, except: string): Promise<string> {
+  const todo = (await db.tasks.where('projectId').equals(projectId).toArray())
+    .filter((t) => !t.deleted && !t.done && t.stage !== 'doing' && t.id !== except)
+    .sort((a, b) => ((a.stepPosition ?? '') < (b.stepPosition ?? '') ? -1 : 1));
+  return positionBetween(null, todo[0]?.stepPosition ?? null);
 }
 export const deleteTask = (id: string) => patch(id, { deleted: true });
 
@@ -92,7 +98,8 @@ export function moveTask(id: string, prevId: string | null, nextId: string | nul
 }
 
 // A line moved to another day: a new row there plus a soft delete here, in one transaction (the same shape as taskToGoal).
-// A moved line always arrives open, keeping its text, indent, mark and note.
+// A moved line always arrives open, keeping its text, indent, mark and note. A crossed-off project step
+// reopens at the top of To Do, as uncrossing it would: it never pushes out the current Doing card.
 export function taskToDay(id: string, day: string, prevId: string | null, nextId: string | null): Promise<Task | null> {
   return db.transaction('rw', db.tasks, async () => {
     const line = await db.tasks.get(id);
@@ -100,8 +107,10 @@ export function taskToDay(id: string, day: string, prevId: string | null, nextId
     const prev = prevId ? await db.tasks.get(prevId) : undefined;
     const next = nextId ? await db.tasks.get(nextId) : undefined;
     const now = nowIso();
+    const reopened = line.projectId && line.done ? { stage: 'todo' as const, stepPosition: await topOfTodo(line.projectId, id) } : {};
     const task: Task = {
       ...line,
+      ...reopened,
       id: crypto.randomUUID(),
       day,
       notes: line.notes ?? '',

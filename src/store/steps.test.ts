@@ -78,6 +78,30 @@ describe('steps store', () => {
     expect(await ids()).toEqual({ todo: [], doing: ['a'], done: [] });
   });
 
+  it('a crossed-off step moved to another day reopens at the top of To Do, leaving the Doing card alone', async () => {
+    await addStep(P, 'first');
+    const a = await addStep(P, 'a');
+    const b = await addStep(P, 'b');
+    await moveStep(a.id, 'doing', null, null);
+    await sendToToday(a.id, TODAY);
+    await setDone(a.id, true);
+    await moveStep(b.id, 'doing', null, null);
+    const moved = (await taskToDay(a.id, '2026-12-01', null, null))!;
+    expect(moved).toMatchObject({ done: false, stage: 'todo', projectId: P });
+    expect(await ids()).toEqual({ todo: ['a', 'first'], doing: ['b'], done: [] });
+  });
+
+  it('uncrossing a step that is not crossed off changes nothing', async () => {
+    const a = await addStep(P, 'a');
+    const b = await addStep(P, 'b');
+    await moveStep(a.id, 'doing', null, null);
+    const [doing, todo] = [(await db.tasks.get(a.id))!, (await db.tasks.get(b.id))!];
+    await setDone(a.id, false);
+    await setDone(b.id, false);
+    expect(await db.tasks.get(a.id)).toEqual(doing);
+    expect(await db.tasks.get(b.id)).toEqual(todo);
+  });
+
   it('a move with no neighbours goes to the end of the column', async () => {
     const a = await addStep(P, 'a');
     await addStep(P, 'b');
