@@ -78,6 +78,15 @@ describe('steps store', () => {
     expect(await ids()).toEqual({ todo: [], doing: ['a'], done: [] });
   });
 
+  it('a move with no neighbours goes to the end of the column', async () => {
+    const a = await addStep(P, 'a');
+    await addStep(P, 'b');
+    await addStep(P, 'c');
+    await moveStep(a.id, 'doing', null, null);
+    await moveStep(a.id, 'todo', null, null);
+    expect((await ids()).todo).toEqual(['b', 'c', 'a']);
+  });
+
   it('gives each project its next task', async () => {
     const a = await addStep(P, 'a');
     await addStep('p2', 'waiting');

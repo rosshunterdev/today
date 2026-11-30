@@ -53,7 +53,12 @@ export function moveStep(id: string, to: Column, prevId: string | null, nextId: 
     }
     const prev = prevId ? await db.tasks.get(prevId) : undefined;
     const next = nextId ? await db.tasks.get(nextId) : undefined;
-    const stepPosition = positionBetween(prev?.stepPosition ?? null, next?.stepPosition ?? null);
+    const column = board[to].filter((t) => t.id !== id);
+    // No neighbours (the Move menu) means the end of the column.
+    const stepPosition =
+      prevId || nextId
+        ? positionBetween(prev?.stepPosition ?? null, next?.stepPosition ?? null)
+        : positionBetween(column[column.length - 1]?.stepPosition ?? null, null);
     if (to === 'done') {
       await db.tasks.update(id, { done: true, doneAt: step.done ? step.doneAt : now, stepPosition, updatedAt: now });
     } else {

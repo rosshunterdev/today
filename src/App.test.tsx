@@ -121,7 +121,7 @@ describe('App', () => {
     const p = await addProject('Vonuts');
     window.location.hash = `#project/${p.id}`;
     render(<App />);
-    expect(await screen.findByRole('heading', { name: 'Vonuts', level: 1 })).toBeInTheDocument();
+    expect(await screen.findByDisplayValue('Vonuts')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Projects' })).toHaveAttribute('aria-current', 'page');
   });
 });
