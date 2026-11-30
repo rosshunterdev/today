@@ -52,7 +52,8 @@ describe('applyPulled', () => {
   it('takes the server copy of the same write, so a stripped step gets its project back', async () => {
     const stripped = makeTask({ id: 'a', day: null, updatedAt: T1 });
     await db.tasks.add({ ...stripped, syncedAt: T1 });
-    await applyPulled('tasks', [{ ...stripped, projectId: 'p1', stage: 'doing', stepPosition: 'a0' }]);
+    const server = makeTask({ ...stripped, projectId: 'p1', stage: 'doing', stepPosition: 'a0' });
+    await applyPulled('tasks', [server]);
     expect(await db.tasks.get('a')).toMatchObject({ projectId: 'p1', stage: 'doing', stepPosition: 'a0', dirty: 0, syncedAt: T1 });
   });
 

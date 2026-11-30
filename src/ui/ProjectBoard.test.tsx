@@ -8,9 +8,11 @@ import { addProject } from '../store/projects';
 import { addStep, moveStep } from '../store/steps';
 import { listDay, updateText } from '../store/tasks';
 import { mockPointerCoarse } from '../test/media';
-import { readFileSync } from 'node:fs';
 
-// Read from disk: Vitest hands CSS imports to tests empty, ?raw included.
+// Read from disk: Vitest hands CSS imports to tests empty, ?raw included. The module name is a variable
+// because the app's tsconfig has no Node types.
+const fsModule = 'node:fs';
+const { readFileSync } = (await import(/* @vite-ignore */ fsModule)) as { readFileSync: (path: string, encoding: 'utf8') => string };
 const styles = readFileSync('src/styles.css', 'utf8');
 
 const TODAY = '2026-11-30';
