@@ -1872,6 +1872,13 @@ body:has(.kbd-bar) .slip-region {
   font: inherit;
 }
 
+/* Every column shows side by side and a mouse drags cards between them: no Move menu needed. */
+@media (min-width: 64rem) and (pointer: fine) {
+  .step-move {
+    display: none;
+  }
+}
+
 .step-actions {
   display: flex;
   flex-wrap: wrap;

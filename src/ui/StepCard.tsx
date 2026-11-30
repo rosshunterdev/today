@@ -11,7 +11,6 @@ export function StepCard({
   step,
   column,
   today,
-  coarse,
   onFocus,
   handle,
   liRef,
@@ -21,7 +20,6 @@ export function StepCard({
   step: Task;
   column: Column;
   today: string;
-  coarse: boolean;
   onFocus?: () => void;
   handle?: React.ReactNode; // the drag grip, on mouse devices
   liRef?: (node: HTMLLIElement | null) => void; // set by the sortable wrapper
@@ -43,20 +41,20 @@ export function StepCard({
           <span aria-hidden="true">×</span>
         </button>
       </div>
-      {coarse && (
-        <select
-          className="step-move"
-          aria-label={`Move ${step.text}`}
-          value={column}
-          onChange={(e) => void moveStep(step.id, e.target.value as Column, null, null)}
-        >
-          {(Object.keys(LABEL) as Column[]).map((c) => (
-            <option key={c} value={c}>
-              {LABEL[c]}
-            </option>
-          ))}
-        </select>
-      )}
+      {/* Always here: a mouse in a narrow window sees one column at a time. The stylesheet hides it
+          on wide screens with a mouse, where every column shows and cards drag between them. */}
+      <select
+        className="step-move"
+        aria-label={`Move ${step.text}`}
+        value={column}
+        onChange={(e) => void moveStep(step.id, e.target.value as Column, null, null)}
+      >
+        {(Object.keys(LABEL) as Column[]).map((c) => (
+          <option key={c} value={c}>
+            {LABEL[c]}
+          </option>
+        ))}
+      </select>
       {column === 'doing' && (
         <div className="step-actions">
           {onToday ? (

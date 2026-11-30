@@ -8,6 +8,10 @@ import { addProject } from '../store/projects';
 import { addStep, moveStep } from '../store/steps';
 import { listDay, updateText } from '../store/tasks';
 import { mockPointerCoarse } from '../test/media';
+import { readFileSync } from 'node:fs';
+
+// Read from disk: Vitest hands CSS imports to tests empty, ?raw included.
+const styles = readFileSync('src/styles.css', 'utf8');
 
 const TODAY = '2026-11-30';
 let id: string;
@@ -54,12 +58,18 @@ describe('ProjectBoard', () => {
     expect(within(column('To Do')).getByDisplayValue('a')).toBeInTheDocument();
   });
 
-  it('shows reorder handles and no Move menu on mouse devices', async () => {
+  // A mouse in a narrow window sees one column at a time, so it still needs the Move menu to change column.
+  // The stylesheet hides that menu on wide screens with a mouse (jsdom applies no CSS: see the test below).
+  it('shows reorder handles on mouse devices and keeps the Move menu', async () => {
     mockPointerCoarse(false);
     await addStep(id, 'a');
     render(<ProjectBoard id={id} today={TODAY} />);
     expect(await screen.findByRole('button', { name: 'Reorder a' })).toBeInTheDocument();
-    expect(screen.queryByRole('combobox', { name: 'Move a' })).toBeNull();
+    expect(screen.getByRole('combobox', { name: 'Move a' })).toBeInTheDocument();
+  });
+
+  it('hides the Move menu only on wide screens with a mouse', () => {
+    expect(styles).toMatch(/@media \(min-width: 64rem\) and \(pointer: fine\) \{\s*\.step-move \{\s*display: none;\s*\}\s*\}/);
   });
 
   it('shows no reorder handle on touch devices', async () => {

@@ -102,7 +102,7 @@ export function ProjectBoard({ id, today }: { id: string; today: string }) {
   const columns = COLUMNS.map((c) => {
     const cards = board[c.id].map((step) =>
       coarse ? (
-        <StepCard key={step.id} step={step} column={c.id} today={today} coarse onFocus={openFocus} />
+        <StepCard key={step.id} step={step} column={c.id} today={today} onFocus={openFocus} />
       ) : (
         <SortableStep key={step.id} step={step} column={c.id} today={today} onFocus={openFocus} />
       ),
@@ -251,7 +251,6 @@ function SortableStep({ step, column, today, onFocus }: { step: Task; column: Co
       step={step}
       column={column}
       today={today}
-      coarse={false}
       onFocus={onFocus}
       liRef={setNodeRef}
       dragging={isDragging}
