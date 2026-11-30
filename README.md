@@ -41,6 +41,7 @@ Personal project, started in October 2026 as Today, a dot-grid journal. In Novem
 - **Notes:** a pencil at the end of a line unfolds a note under it.
 - **This week:** a short list of goals for the week in the second panel.
 - **Calendar:** a month where each day shows one ring per line, open or done. Write on any coming day and the line is on today's page when that day arrives. Past days are read only.
+- **Projects:** a board for each big piece of work, with one task in Doing, a Focus mode for that task, and a button to send it to today.
 - **Night pages:** dark colours, remembered per device.
 - **4am day boundary:** 02:30 on Friday still counts as Thursday.
 - **Optional sync:** sign in with a username and password and the same pages show up on every device.
