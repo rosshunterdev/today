@@ -1308,6 +1308,16 @@ body:has(.kbd-bar) .slip-region {
     bottom: 1.5rem;
   }
 
+  /* The projects pages have no .book around them, so they take its width and margins themselves. */
+  .app > .page {
+    width: min(calc(100% - 7rem), 68rem);
+    margin: 1.125rem auto 1.75rem;
+  }
+
+  .board {
+    padding-top: 1.25rem;
+  }
+
   /* In the right-hand panel's bottom corner, outside its scroll, so it stays put. */
   .bin {
     position: absolute;
@@ -1866,10 +1876,34 @@ body:has(.kbd-bar) .slip-region {
   color: var(--faint);
 }
 
+/* Shaped like the pills beside it; the caret is two gradient triangles so it takes the theme's ink. */
 .step-move {
+  justify-self: start;
   min-width: 0;
   max-width: 100%;
-  font: inherit;
+  min-height: 2.25rem;
+  padding: 0 2.25rem 0 1rem;
+  border: 1px solid var(--line-input);
+  border-radius: 999px;
+  appearance: none;
+  background-color: transparent;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--secondary) 50%),
+    linear-gradient(135deg, var(--secondary) 50%, transparent 50%);
+  background-position:
+    calc(100% - 1.125rem) 55%,
+    calc(100% - 0.8125rem) 55%;
+  background-size: 0.3125rem 0.3125rem;
+  background-repeat: no-repeat;
+  color: var(--secondary);
+  font: 400 0.84375rem var(--sans);
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+
+.step-move:focus-visible {
+  outline: 2px solid var(--clay);
+  outline-offset: 2px;
 }
 
 /* Every column shows side by side and a mouse drags cards between them: no Move menu needed. */
