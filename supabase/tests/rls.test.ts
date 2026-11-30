@@ -3,7 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { admin, anon, conflictKeys, newUser, removeTrackedUsers, samples, taskRow, T1, T2 } from './helpers';
 
 type User = { id: string; client: SupabaseClient };
-const tables = ['tasks', 'goals', 'days', 'weeks'] as const;
+const tables = ['tasks', 'goals', 'days', 'weeks', 'projects'] as const;
 
 let a: User;
 let b: User;
@@ -50,6 +50,12 @@ describe.each(tables)('%s', (table) => {
 });
 
 describe('tasks', () => {
+  it('stores an undated project step', async () => {
+    const row = taskRow({ day: null, project_id: 'p1', stage: 'todo', step_position: 'a0' });
+    const { error } = await a.client.from('tasks').insert(row);
+    expect(error).toBeNull();
+  });
+
   it("won't let one person change another's row", async () => {
     const row = taskRow();
     await a.client.from('tasks').insert(row);

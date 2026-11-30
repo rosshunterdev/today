@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { fromServer, normaliseTime, toServer } from './rows';
-import { makeGoal, makeTask } from '../test/factories';
+import { makeGoal, makeProject, makeTask } from '../test/factories';
 
 describe('normaliseTime', () => {
   it.each([
@@ -33,6 +33,9 @@ describe('codecs', () => {
       indent: 0,
       mark: null,
       notes: '',
+      project_id: null,
+      stage: null,
+      step_position: null,
       created_at: '2026-10-01T00:00:00.000Z',
       updated_at: '2026-10-01T00:00:00.000Z',
       deleted: false,
@@ -56,8 +59,23 @@ describe('codecs', () => {
     expect(fromServer('weeks', row)).toEqual({ week: '2026-10-19', leftoversDismissed: true, updatedAt: '2026-10-25T01:02:03.000Z' });
   });
 
+  it('sends a project step with its project fields, and an undated step with a null day', () => {
+    const step = makeTask({ id: 's1', day: null, projectId: 'p1', stage: 'doing', stepPosition: 'a1' });
+    expect(toServer('tasks', step)).toMatchObject({ day: null, project_id: 'p1', stage: 'doing', step_position: 'a1' });
+  });
+
+  it('sends missing project fields on an old line as null', () => {
+    expect(toServer('tasks', makeTask())).toMatchObject({ project_id: null, stage: null, step_position: null });
+  });
+
+  it('round-trips a project', () => {
+    const project = makeProject({ id: 'p1', name: 'Vonuts', notes: 'logo first' });
+    const server = { ...toServer('projects', project), user_id: 'u1', server_updated_at: '2026-11-30T00:00:00+00:00' };
+    expect(fromServer('projects', server)).toEqual(project);
+  });
+
   it('round-trips a task', () => {
-    const task = makeTask({ mark: 'star', notes: 'note', done: true, doneAt: '2026-10-01T02:00:00.000Z' });
+    const task = makeTask({ mark: 'star', notes: 'note', done: true, doneAt: '2026-10-01T02:00:00.000Z', projectId: null, stage: null, stepPosition: null });
     expect(fromServer('tasks', { ...toServer('tasks', task), server_updated_at: '2026-10-25T00:00:00+00:00' })).toEqual(task);
   });
 });

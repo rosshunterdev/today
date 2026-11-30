@@ -77,6 +77,16 @@ export function taskRow(overrides: Record<string, unknown> = {}) {
 // One sample row per table, keyed so each test user can write the same keys without clashing.
 export const samples = {
   tasks: () => taskRow(),
+  projects: () => ({
+    id: crypto.randomUUID(),
+    name: 'Vonuts',
+    notes: '',
+    position: 'a0',
+    archived: false,
+    created_at: T1,
+    updated_at: T1,
+    deleted: false,
+  }),
   goals: () => ({
     id: crypto.randomUUID(),
     week: '2026-10-19',
@@ -93,4 +103,4 @@ export const samples = {
   weeks: () => ({ week: '2026-10-19', leftovers_dismissed: false, updated_at: T1 }),
 } as const;
 
-export const conflictKeys = { tasks: 'user_id,id', goals: 'user_id,id', days: 'user_id,day', weeks: 'user_id,week' } as const;
+export const conflictKeys = { tasks: 'user_id,id', goals: 'user_id,id', days: 'user_id,day', weeks: 'user_id,week', projects: 'user_id,id' } as const;

@@ -114,4 +114,10 @@ describe('syncOnce', () => {
     await syncOnce(remote, { active: () => active });
     expect(await db.tasks.count()).toBe(0);
   });
+
+  it('pulls an undated project step without breaking the position repair', async () => {
+    remote.seed('tasks', toServer('tasks', makeTask({ id: 's1', day: null, projectId: 'p1', stage: 'todo', stepPosition: 'a0' })));
+    await syncOnce(remote);
+    expect((await db.tasks.get('s1'))!.projectId).toBe('p1');
+  });
 });

@@ -7,7 +7,8 @@ import { nowIso } from './tasks';
 export type { TableName } from '../sync/rows';
 
 // Days and weeks first: a page's binned flag lands before its lines do.
-export const SYNC_TABLES: TableName[] = ['days', 'weeks', 'tasks', 'goals'];
+// Projects before tasks: a board exists before its steps.
+export const SYNC_TABLES: TableName[] = ['days', 'weeks', 'projects', 'tasks', 'goals'];
 
 type Stored = LocalRow & SyncFields;
 const table = (name: TableName) => db.table(name) as Table<Stored, string>;
@@ -72,11 +73,12 @@ export async function getOwner(): Promise<string | null> {
 }
 
 async function countLiveLines(): Promise<number> {
-  const [tasks, goals] = await Promise.all([
+  const [tasks, goals, projects] = await Promise.all([
     db.tasks.filter((t) => !t.deleted).count(),
     db.goals.filter((g) => !g.deleted).count(),
+    db.projects.filter((p) => !p.deleted).count(),
   ]);
-  return tasks + goals;
+  return tasks + goals + projects;
 }
 
 // Lines are never added to an account without asking.
