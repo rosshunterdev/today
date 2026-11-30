@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ProjectBoard } from './ProjectBoard';
 import { db } from '../store/db';
@@ -116,6 +116,7 @@ describe('ProjectBoard', () => {
   it('shows words changed elsewhere, unless the card is being typed in', async () => {
     const user = userEvent.setup();
     const a = await addStep(id, 'one');
+    const b = await addStep(id, 'other');
     render(<ProjectBoard id={id} today={TODAY} />);
     const input = await screen.findByDisplayValue('one');
     await updateText(a.id, 'two');
@@ -123,8 +124,27 @@ describe('ProjectBoard', () => {
     await user.click(input);
     await user.type(input, ' more');
     await updateText(a.id, 'three');
-    await vi.waitFor(async () => expect((await db.tasks.get(a.id))!.text).toBe('three'));
+    // The other card changes after this one: once it shows, the board has rendered with 'three' too.
+    await updateText(b.id, 'other, later');
+    expect(await screen.findByDisplayValue('other, later')).toBeInTheDocument();
     expect(input).toHaveValue('two more');
+  });
+
+  it('follows words changed elsewhere while a card has focus but no typing, and does not save old words over them', async () => {
+    const user = userEvent.setup();
+    const a = await addStep(id, 'one');
+    const b = await addStep(id, 'other');
+    render(<ProjectBoard id={id} today={TODAY} />);
+    const input = await screen.findByDisplayValue('one');
+    await user.click(input); // e.g. the window regains focus before the sync lands
+    await updateText(a.id, 'synced');
+    await updateText(b.id, 'other, later');
+    await screen.findByDisplayValue('other, later');
+    await user.tab();
+    await updateText(b.id, 'other, last');
+    await screen.findByDisplayValue('other, last');
+    expect((await db.tasks.get(a.id))!.text).toBe('synced');
+    expect(input).toHaveValue('synced');
   });
 
   it('does not save a card with its words cleared', async () => {
@@ -159,6 +179,49 @@ describe('ProjectBoard', () => {
     await user.type(name, 'Vonuts NZ');
     await user.tab();
     expect((await db.projects.get(id))!.name).toBe('Vonuts NZ');
+  });
+
+  describe('notes save as you type', () => {
+    // Only the timers are faked, once the board has loaded: Dexie and fake-indexeddb keep running for real.
+    const later = (ms: number) =>
+      act(() => {
+        vi.advanceTimersByTime(ms);
+      });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('saves notes half a second after the last keystroke, while the name waits for blur', async () => {
+      render(<ProjectBoard id={id} today={TODAY} />);
+      const notes = await screen.findByRole('textbox', { name: 'Notes' });
+      const name = screen.getByRole('textbox', { name: 'Project name' });
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      fireEvent.focus(notes);
+      fireEvent.change(notes, { target: { value: 'logo' } });
+      later(300);
+      fireEvent.change(notes, { target: { value: 'logo first' } });
+      later(499);
+      expect((await db.projects.get(id))!.notes).toBe('');
+      later(1);
+      await vi.waitFor(async () => expect((await db.projects.get(id))!.notes).toBe('logo first'));
+      expect(notes).toHaveValue('logo first');
+
+      fireEvent.focus(name);
+      fireEvent.change(name, { target: { value: 'Vonuts NZ' } });
+      later(2000);
+      expect((await db.projects.get(id))!.name).toBe('Vonuts');
+    });
+
+    it('saves typed notes when the board closes before the half second is up', async () => {
+      const { unmount } = render(<ProjectBoard id={id} today={TODAY} />);
+      const notes = await screen.findByRole('textbox', { name: 'Notes' });
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      fireEvent.focus(notes);
+      fireEvent.change(notes, { target: { value: 'logo first' } });
+      later(200);
+      unmount();
+      await vi.waitFor(async () => expect((await db.projects.get(id))!.notes).toBe('logo first'));
+    });
   });
 
   it('archives and returns to Projects', async () => {

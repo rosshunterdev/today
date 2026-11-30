@@ -56,7 +56,7 @@ export function ProjectBoard({ id, today }: { id: string; today: string }) {
     target?.focus();
   }, [focusing]);
   const name = useSyncedText(project?.name ?? '', (next) => void renameProject(id, next));
-  const notes = useSyncedText(project?.notes ?? '', (next) => void setProjectNotes(id, next), true);
+  const notes = useSyncedText(project?.notes ?? '', (next) => void setProjectNotes(id, next), { allowEmpty: true, saveAfter: 500 });
   const board = toBoard(steps);
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 4 } }),
