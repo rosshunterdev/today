@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
   DndContext,
+  DragOverlay,
   KeyboardSensor,
   MouseSensor,
   closestCorners,
@@ -9,6 +10,7 @@ import {
   useSensor,
   useSensors,
   type DragEndEvent,
+  type DragStartEvent,
 } from '@dnd-kit/core';
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
@@ -39,6 +41,7 @@ export function ProjectBoard({ id, today }: { id: string; today: string }) {
   const [draft, setDraft] = useState('');
   const [confirming, setConfirming] = useState(false);
   const [focusing, setFocusing] = useState(false);
+  const [lifted, setLifted] = useState<string | null>(null); // the card being dragged
   const opener = useRef<HTMLElement | null>(null);
   const backRef = useRef<HTMLAnchorElement>(null);
   const openFocus = useCallback(() => {
@@ -90,7 +93,12 @@ export function ProjectBoard({ id, today }: { id: string; today: string }) {
     window.location.hash = '#projects';
   }
 
+  function onDragStart({ active }: DragStartEvent) {
+    setLifted(String(active.id));
+  }
+
   function onDragEnd({ active, over }: DragEndEvent) {
+    setLifted(null);
     if (!over) return;
     const column = over.data.current?.column as Column | undefined;
     if (!column) return;
@@ -171,10 +179,18 @@ export function ProjectBoard({ id, today }: { id: string; today: string }) {
           {columns}
         </div>
       ) : (
-        <DndContext sensors={sensors} collisionDetection={closestCorners} onDragEnd={onDragEnd}>
+        <DndContext
+          sensors={sensors}
+          collisionDetection={closestCorners}
+          onDragStart={onDragStart}
+          onDragEnd={onDragEnd}
+          onDragCancel={() => setLifted(null)}
+        >
           <div className="board-columns" data-show={show}>
             {columns}
           </div>
+          {/* A copy of the card follows the pointer above everything, so the panel's scroll can't clip it. */}
+          <DragOverlay dropAnimation={null}>{lifted && <LiftedStep step={steps.find((s) => s.id === lifted)} />}</DragOverlay>
         </DndContext>
       )}
 
@@ -237,6 +253,21 @@ function SortableColumn({
         {children}
       </ColumnFrame>
     </SortableContext>
+  );
+}
+
+// The floating copy of a card while it is dragged: its words only, nothing to edit or press.
+function LiftedStep({ step }: { step: Task | undefined }) {
+  if (!step) return null;
+  return (
+    <div className="step-card step-overlay" aria-hidden="true">
+      <div className="step-row">
+        <span className="step-handle">
+          <DragDotsIcon />
+        </span>
+        <span className="step-text">{step.text}</span>
+      </div>
+    </div>
   );
 }
 

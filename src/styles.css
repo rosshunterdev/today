@@ -1843,11 +1843,24 @@ body:has(.kbd-bar) .slip-region {
   border-radius: 0.25rem;
 }
 
+/* While dragged, the card stays behind as a faint placeholder; its copy follows the pointer. */
 .step-card[data-dragging='true'] {
-  position: relative;
-  z-index: 1;
-  box-shadow: 0 4px 14px rgb(0 0 0 / 0.15);
-  opacity: 0.9;
+  opacity: 0.35;
+}
+
+.step-overlay {
+  box-shadow: 0 8px 22px -8px var(--shadow);
+  cursor: grabbing;
+}
+
+.step-overlay .step-handle {
+  cursor: grabbing;
+}
+
+.step-overlay .step-text {
+  overflow: hidden;
+  padding: 0.5rem 0.25rem;
+  white-space: nowrap;
 }
 
 .board-column[data-over='true'] {

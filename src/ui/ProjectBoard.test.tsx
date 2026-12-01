@@ -70,6 +70,27 @@ describe('ProjectBoard', () => {
     expect(screen.getByRole('combobox', { name: 'Move a' })).toBeInTheDocument();
   });
 
+  // The panel scrolls, so the card itself would be clipped at its edge. A copy follows the pointer instead.
+  it('lifts a copy of the card above the board while it is dragged', async () => {
+    mockPointerCoarse(false);
+    await addStep(id, 'pick a font');
+    const { container } = render(<ProjectBoard id={id} today={TODAY} />);
+    const handle = await screen.findByRole('button', { name: 'Reorder pick a font' });
+    expect(document.querySelector('.step-overlay')).toBeNull();
+    await act(async () => {
+      fireEvent.keyDown(handle, { code: 'Space' });
+    });
+    const overlay = document.querySelector('.step-overlay');
+    expect(overlay).toHaveTextContent('pick a font');
+    expect(container.querySelector('.step-card[data-dragging="true"]')).not.toBeNull(); // the card stays as a placeholder
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 0)); // the keyboard sensor starts listening for keys on the next tick
+      fireEvent.keyDown(handle, { code: 'Escape' });
+    });
+    await waitFor(() => expect(document.querySelector('.step-overlay')).toBeNull());
+    await waitFor(() => expect(handle).toHaveFocus()); // dnd-kit hands focus back a frame later; let it land before the next test
+  });
+
   it('hides the Move menu only on wide screens with a mouse', () => {
     expect(styles).toMatch(/@media \(min-width: 64rem\) and \(pointer: fine\) \{\s*\.step-move \{\s*display: none;\s*\}\s*\}/);
   });
