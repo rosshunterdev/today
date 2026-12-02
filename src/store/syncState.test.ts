@@ -15,7 +15,7 @@ import {
   wipeLocal,
 } from './syncState';
 import { addTask } from './tasks';
-import { makeGoal, makeTask } from '../test/factories';
+import { makeGoal, makeProject, makeTask } from '../test/factories';
 
 const T1 = '2026-10-25T01:00:00.000Z';
 const T2 = '2026-10-25T02:00:00.000Z';
@@ -46,6 +46,15 @@ describe('applyPulled', () => {
     await db.tasks.add(makeTask({ id: 'a', updatedAt: T1 }));
     await applyPulled('tasks', [makeTask({ id: 'a', updatedAt: T1 })]);
     expect(await db.tasks.get('a')).toMatchObject({ dirty: 0 });
+  });
+
+  // An old app version stored this step without the project columns it didn't know, as synced.
+  it('takes the server copy of the same write, so a stripped step gets its project back', async () => {
+    const stripped = makeTask({ id: 'a', day: null, updatedAt: T1 });
+    await db.tasks.add({ ...stripped, syncedAt: T1 });
+    const server = makeTask({ ...stripped, projectId: 'p1', stage: 'doing', stepPosition: 'a0' });
+    await applyPulled('tasks', [server]);
+    expect(await db.tasks.get('a')).toMatchObject({ projectId: 'p1', stage: 'doing', stepPosition: 'a0', dirty: 0, syncedAt: T1 });
   });
 
   it('applies a delete from another device', async () => {
@@ -112,6 +121,11 @@ describe('device ownership', () => {
   it('claims an empty device without asking', async () => {
     expect(await claimDevice('u1')).toBe('ready');
     expect(await getOwner()).toBe('u1');
+  });
+
+  it('asks before signing in on a device that holds only projects', async () => {
+    await db.projects.add(makeProject());
+    expect(await claimDevice('u1')).toBe('ask');
   });
 
   it('asks before adding lines already on the device to an account', async () => {

@@ -7,7 +7,7 @@ import { db } from './store/db';
 import { addTask } from './store/tasks';
 
 beforeEach(async () => {
-  await Promise.all([db.tasks.clear(), db.days.clear(), db.goals.clear(), db.weeks.clear()]);
+  await Promise.all([db.tasks.clear(), db.days.clear(), db.goals.clear(), db.weeks.clear(), db.projects.clear()]);
 });
 
 afterEach(() => {
@@ -105,5 +105,23 @@ describe('App', () => {
       fireEvent(window, new Event('focus'));
     });
     await waitFor(() => expect(screen.getByRole('button', { name: 'Tomorrow' })).toHaveAttribute('aria-expanded', 'false'));
+  });
+
+  it('opens Projects from the header and keeps it in the address', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(screen.getByRole('link', { name: 'Projects' }));
+    expect(window.location.hash).toBe('#projects');
+    expect(screen.getByRole('link', { name: 'Projects' })).toHaveAttribute('aria-current', 'page');
+    expect(await screen.findByRole('heading', { name: 'Projects', level: 1 })).toBeInTheDocument();
+  });
+
+  it('opens a project board from its address', async () => {
+    const { addProject } = await import('./store/projects');
+    const p = await addProject('Vonuts');
+    window.location.hash = `#project/${p.id}`;
+    render(<App />);
+    expect(await screen.findByDisplayValue('Vonuts')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Projects' })).toHaveAttribute('aria-current', 'page');
   });
 });

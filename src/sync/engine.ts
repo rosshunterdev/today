@@ -27,7 +27,8 @@ export async function syncOnce(
   for (const table of SYNC_TABLES) {
     const pulled = await pull(remote, table, pageSize, active);
     if (!pulled) return;
-    if (table === 'tasks') for (const r of pulled) days.add(r.day as string);
+    // An undated project step has no page, so it has no page positions to repair.
+    if (table === 'tasks') for (const r of pulled) if (r.day) days.add(r.day as string);
     if (table === 'goals') for (const r of pulled) weeks.add(r.week as string);
   }
   if (!active()) return;

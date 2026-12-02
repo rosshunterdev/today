@@ -8,13 +8,13 @@ export type FakeRemote = Remote & {
   seed(table: TableName, row: Record<string, unknown>): void;
 };
 
-const KEY: Record<TableName, string> = { tasks: 'id', goals: 'id', days: 'day', weeks: 'week' };
+const KEY: Record<TableName, string> = { tasks: 'id', goals: 'id', days: 'day', weeks: 'week', projects: 'id' };
 
 // An in-memory server that behaves like the real one: its own clock, times in Postgres's shape,
 // and a write that isn't newer than the stored row is dropped.
 export function fakeRemote(): FakeRemote {
   let clock = Date.parse('2026-10-25T00:00:00.000Z');
-  const rows: FakeRemote['rows'] = { tasks: new Map(), goals: new Map(), days: new Map(), weeks: new Map() };
+  const rows: FakeRemote['rows'] = { tasks: new Map(), goals: new Map(), days: new Map(), weeks: new Map(), projects: new Map() };
 
   function write(table: TableName, row: Record<string, unknown>) {
     const key = String(row[KEY[table]]);

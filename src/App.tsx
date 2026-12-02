@@ -17,11 +17,11 @@ import { Bin } from './ui/Bin';
 import { BinProvider } from './ui/useBin';
 import { AppHeader, type View } from './ui/AppHeader';
 import { CalendarView } from './ui/CalendarView';
+import { ProjectsView } from './ui/ProjectsView';
+import { ProjectBoard } from './ui/ProjectBoard';
+import { routeFromHash, type Route } from './ui/route';
 
 type Side = 'today' | 'more';
-
-// The view is kept in the address (#calendar), so a reload stays put and back and forward work. No hash means today.
-const viewFromHash = (): View => (window.location.hash === '#calendar' ? 'calendar' : 'today');
 
 export function App() {
   const today = useToday();
@@ -30,13 +30,15 @@ export function App() {
   const pages = useLiveQuery(() => listOldPages(today), [today]) ?? [];
   const [side, setSide] = useState<Side>('today');
   const [turned, setTurned] = useState(false);
-  const [view, setView] = useState<View>(viewFromHash);
+  const [route, setRoute] = useState<Route>(() => routeFromHash(window.location.hash));
 
   useEffect(() => {
-    const onHash = () => setView(viewFromHash());
+    const onHash = () => setRoute(routeFromHash(window.location.hash));
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
+
+  const view: View = route.view === 'project' ? 'projects' : route.view;
 
   // After a turn, focus follows to the new page's heading, so keyboard and screen reader users land on it.
   useEffect(() => {
@@ -54,9 +56,13 @@ export function App() {
   return (
     <BinProvider>
       <div className="app">
-        <AppHeader view={view} onView={setView} />
-        {view === 'calendar' ? (
+        <AppHeader view={view} onView={(v) => setRoute({ view: v })} />
+        {route.view === 'calendar' ? (
           <CalendarView today={today} />
+        ) : route.view === 'projects' ? (
+          <ProjectsView today={today} />
+        ) : route.view === 'project' ? (
+          <ProjectBoard key={route.id} id={route.id} today={today} />
         ) : (
           <DragBoard day={today} tomorrow={tomorrow} week={week}>
             {/* Wide screens show both pages side by side; phones show one side at a time. */}

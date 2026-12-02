@@ -29,7 +29,7 @@ describe('schema v3 upgrade', () => {
       ],
     );
     const { db } = await import('./db');
-    expect(db.verno).toBe(4);
+    expect(db.verno).toBe(5);
     expect(await db.days.get('2026-10-02')).toMatchObject({ binned: true });
     expect((await db.days.get('2026-10-02'))!.updatedAt > OLD).toBe(true);
     expect(await db.days.get('2026-10-06')).toBeUndefined();
@@ -54,10 +54,51 @@ describe('schema v4 upgrade', () => {
   it('marks every existing row dirty and adds an empty meta table', async () => {
     await seedV2([{ day: '2026-10-05', leftoversDismissed: false, updatedAt: OLD }], [makeTask({ id: 't', day: '2026-10-02' })]);
     const { db } = await import('./db');
-    expect(db.verno).toBe(4);
+    expect(db.verno).toBe(5);
     expect(await db.tasks.get('t')).toMatchObject({ dirty: 1, syncedAt: null });
     expect(await db.days.get('2026-10-05')).toMatchObject({ dirty: 1 });
     expect(await db.meta.count()).toBe(0);
+    db.close();
+  });
+});
+
+const V4 = {
+  tasks: 'id, day, updatedAt, dirty',
+  days: 'day, updatedAt, dirty',
+  goals: 'id, week, updatedAt, dirty',
+  weeks: 'week, updatedAt, dirty',
+  meta: 'key',
+};
+
+describe('schema v5 upgrade', () => {
+  it('keeps every task and adds an empty projects table', async () => {
+    const v4 = new Dexie('today');
+    v4.version(4).stores(V4);
+    await v4.table('tasks').bulkAdd([makeTask({ id: 'kept', day: '2026-10-02' })]);
+    v4.close();
+
+    const { db } = await import('./db');
+    expect((await db.tasks.get('kept'))!.day).toBe('2026-10-02');
+    expect(await db.projects.count()).toBe(0);
+    expect(await db.tasks.where('projectId').equals('p1').count()).toBe(0);
+    db.close();
+  });
+
+  // An older app may have pulled project steps and dropped their project columns: pull every task again once.
+  it('forgets the tasks pull watermark and keeps the rest of meta', async () => {
+    const v4 = new Dexie('today');
+    v4.version(4).stores(V4);
+    await v4.table('meta').bulkPut([
+      { key: 'owner', value: 'user-1' },
+      { key: 'pulled:tasks', value: '2026-11-29T00:00:00.000Z' },
+      { key: 'pulled:goals', value: '2026-11-29T00:00:00.000Z' },
+    ]);
+    v4.close();
+
+    const { db } = await import('./db');
+    expect(await db.meta.get('pulled:tasks')).toBeUndefined();
+    expect(await db.meta.get('owner')).toEqual({ key: 'owner', value: 'user-1' });
+    expect(await db.meta.get('pulled:goals')).toBeDefined();
     db.close();
   });
 });

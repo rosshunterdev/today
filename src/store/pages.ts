@@ -18,7 +18,7 @@ export async function listOldPages(today: string): Promise<OldPage[]> {
   const skip = new Set(binned);
   const byDay = new Map<string, Task[]>();
   for (const t of earlier) {
-    if (skip.has(t.day)) continue;
+    if (t.day === null || skip.has(t.day)) continue;
     const list = byDay.get(t.day);
     if (list) list.push(t);
     else byDay.set(t.day, [t]);
@@ -30,10 +30,11 @@ export async function listOldPages(today: string): Promise<OldPage[]> {
     .filter((p) => p.lines.length > 0);
 }
 
+// A project step never becomes a goal, as in taskToGoal: null, nothing written.
 export function pageLineToGoal(id: string, week: string, prevId: string | null, nextId: string | null): Promise<Goal | null> {
   return db.transaction('rw', db.tasks, db.goals, async () => {
     const line = await db.tasks.get(id);
-    if (!line || line.deleted) return null;
+    if (!line || line.deleted || line.projectId) return null;
     const prev = prevId ? await db.goals.get(prevId) : undefined;
     const next = nextId ? await db.goals.get(nextId) : undefined;
     const now = nowIso();
@@ -69,7 +70,10 @@ export function binPage(day: string): Promise<void> {
   return db.transaction('rw', db.tasks, db.days, async () => {
     const now = nowIso();
     const lines = pageLines(await db.tasks.where('day').equals(day).toArray(), day);
-    for (const line of lines) await db.tasks.update(line.id, { deleted: true, updatedAt: now });
+    // A project step leaves the page but stays on its board, unscheduled.
+    for (const line of lines) {
+      await db.tasks.update(line.id, line.projectId ? { day: null, updatedAt: now } : { deleted: true, updatedAt: now });
+    }
     await db.days.put({ day, binned: true, updatedAt: now });
   });
 }

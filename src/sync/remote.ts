@@ -7,8 +7,8 @@ export interface Remote {
   push(table: TableName, rows: Record<string, unknown>[]): Promise<void>;
 }
 
-const CONFLICT: Record<TableName, string> = { tasks: 'user_id,id', goals: 'user_id,id', days: 'user_id,day', weeks: 'user_id,week' };
-const TIE_BREAK: Record<TableName, string> = { tasks: 'id', goals: 'id', days: 'day', weeks: 'week' };
+const CONFLICT: Record<TableName, string> = { tasks: 'user_id,id', goals: 'user_id,id', days: 'user_id,day', weeks: 'user_id,week', projects: 'user_id,id' };
+const TIE_BREAK: Record<TableName, string> = { tasks: 'id', goals: 'id', days: 'day', weeks: 'week', projects: 'id' };
 
 export function supabaseRemote(client: SupabaseClient): Remote {
   return {

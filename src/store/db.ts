@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable, type Table } from 'dexie';
-import type { Task, DayRecord, Goal, WeekRecord } from '../model';
+import type { Task, DayRecord, Goal, WeekRecord, Project } from '../model';
 import { pageLines } from '../day/pages';
 
 // Sync bookkeeping on every row: dirty (0/1, indexable) while updatedAt differs from syncedAt,
@@ -20,6 +20,7 @@ export const db = new Dexie('today') as Dexie & {
   goals: EntityTable<Goal & SyncFields, 'id'>;
   weeks: EntityTable<WeekRecord & SyncFields, 'week'>;
   meta: EntityTable<MetaRecord, 'key'>;
+  projects: EntityTable<Project & SyncFields, 'id'>;
 };
 
 db.version(1).stores({
@@ -56,7 +57,7 @@ db.version(3)
     const last = handled[handled.length - 1];
     if (!last) return;
     const earlier: Task[] = await tx.table('tasks').where('day').below(last).toArray();
-    const toBin = [...new Set(earlier.map((t) => t.day))].filter((day) => pageLines(earlier, day).length > 0);
+    const toBin = [...new Set(earlier.map((t) => t.day as string))].filter((day) => pageLines(earlier, day).length > 0);
     await days.bulkPut(toBin.map((day) => ({ day, binned: true, updatedAt: now })));
   });
 
@@ -78,9 +79,26 @@ db.version(4)
     }
   });
 
+// v5: projects. A project step is a task with a projectId; its day is null until it is sent to a day,
+// and IndexedDB leaves null out of the day index, so every day query skips it.
+// An older app version may already have pulled steps and stored them without their project columns,
+// clean, behind the tasks watermark: forgetting that watermark pulls every task once more.
+db.version(5)
+  .stores({
+    tasks: 'id, day, updatedAt, dirty, projectId',
+    days: 'day, updatedAt, dirty',
+    goals: 'id, week, updatedAt, dirty',
+    weeks: 'week, updatedAt, dirty',
+    meta: 'key',
+    projects: 'id, updatedAt, dirty',
+  })
+  .upgrade(async (tx) => {
+    await tx.table('meta').delete('pulled:tasks'); // watermarkKey('tasks') in syncState.ts
+  });
+
 // Every store write already sets updatedAt, so dirtiness follows from it here and no store function changes.
 type Synced = SyncFields & { updatedAt: string };
-for (const table of [db.tasks, db.days, db.goals, db.weeks] as unknown as Table<Synced>[]) {
+for (const table of [db.tasks, db.days, db.goals, db.weeks, db.projects] as unknown as Table<Synced>[]) {
   table.hook('creating', (_key, obj) => {
     obj.dirty = obj.updatedAt === obj.syncedAt ? 0 : 1;
   });

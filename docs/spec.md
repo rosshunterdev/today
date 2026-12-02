@@ -17,7 +17,7 @@ Plus: paper is a pleasant canvas with room for personal expression.
 
 **Success.** The user opens this each morning instead of reaching for paper, and keeps doing so after the novelty wears off.
 
-**Core rule.** The app opens on today, and today is where the work happens. A calendar holds lines written for coming days and shows the days gone by, and that is all it does. No projects, tags, due dates, priorities, reminders, stats or streaks: a line's date is the day it is written on, not a deadline. Headings can group a page's lines the way they would on paper, but they are written words, not projects: nothing about them is kept between days.
+**Core rule.** The app opens on today, and today is where the work happens. A calendar holds lines written for coming days and shows the days gone by. Projects are a separate view for work that takes many days, and nothing reaches today unless it is sent there by hand. No tags, due dates, priorities, reminders, stats or streaks: a line's date is the day it is written on, not a deadline. Headings can group a page's lines the way they would on paper, but they are written words, not projects: nothing about them is kept between days.
 
 ## 2. Platforms
 
@@ -25,7 +25,7 @@ Phone and laptop. Installable web app (PWA), one codebase, synced between device
 
 ## 3. Experience
 
-Layout: the FOCUS design. Warm paper colours, a serif (Spectral) for headings and a sans (Karla) for lines, hairline rules and pill buttons. A header runs across the top: the FOCUS wordmark, links to the two views (Today and Calendar), and the cloud and moon. On Today the day's date is a large numeral at the top. Wide screens show two panels side by side, centred and at most 68rem across: today on the left, This week and old pages on the right. Type grows only a little with the window (up to 1.125 times on very wide screens). Phones show one page at a time, and a button in the corner turns to the other. Retired: the dot-grid journal the app began with. Parked alternatives: free page and desk scraps.
+Layout: the FOCUS design. Warm paper colours, a serif (Spectral) for headings and a sans (Karla) for lines, hairline rules and pill buttons. A header runs across the top: the FOCUS wordmark, links to the three views (Today, Calendar and Projects), and the cloud and moon. On Today the day's date is a large numeral at the top. Wide screens show two panels side by side, centred and at most 68rem across: today on the left, This week and old pages on the right. Type grows only a little with the window (up to 1.125 times on very wide screens). Phones show one page at a time, and a button in the corner turns to the other. Retired: the dot-grid journal the app began with. Parked alternatives: free page and desk scraps.
 
 | Action | Desktop | Phone |
 |---|---|---|
@@ -61,7 +61,19 @@ Layout: the FOCUS design. Warm paper colours, a serif (Spectral) for headings an
 
 **Calendar.** The second view. A month, Monday first, where each day shows a small copy of its list: one ring per line, filled when the line is crossed off, up to four marks ("+n" stands in for the rest). Arrows turn the month, "Go to today" comes back, and the arrow keys move the picked day. The picked day's lines show beside the month (under it on phones). Today or a coming day is a page to write on, with the same lines, sub-steps, marks, notes, reordering and bin as today's page. A past day shows its lines as they were left, read only: they can be crossed off, and an open line can be sent to the end of today with >. The view is kept in the address (`#calendar`), so a reload stays on it.
 
-**Not in v1:** a time of day on a line, settings (the night switch is the only one), reminders/notifications, stats/streaks, themes beyond night pages, freehand drawing, sharing.
+**Projects.** The third view, for work too big for one page. The overview lists every project in the user's order (drag to reorder), each with its next task under it: the Doing card, or the top To Do card greyed out while nothing is Doing, or nothing if the board is empty. A name field at the end starts a new project, and Enter opens its board. Finished projects go to "Archive (n)", folded at the bottom, each with Restore. The view is kept in the address (`#projects`), and a project is `#project/<id>`.
+
+A project's page holds its name (edited in place), Archive and Delete, a board and a notes area. The board has three columns, To Do, Doing and Done. On a laptop they sit side by side and a card is dragged by its grip, within a column or into another. On a phone, or in a window narrower than a laptop screen, one column shows at a time, picked with tabs, and each card has a Move menu for changing column (with a mouse the grip still reorders within the column). To Do ends with an add line, like Today's. A card's words are edited in place, and a card can be deleted. Doing holds at most one card, the project's next task: making another card Doing sends the old one to the top of To Do. Only the Doing card shows **→ Today** and **Focus**.
+
+**→ Today** gives the step today's date and a place at the end of today's page. The step stays Doing on the board and shows "On today". Nothing is ever sent to Today automatically. A step is an ordinary task with a project attached, so it crosses off, moves and deletes like any line, and crossing it off on Today moves it to Done on the board. Uncrossing puts it at the top of To Do, never back into Doing, and so does moving a crossed-off step to another day. A step can't be dropped into This week: a goal has no project, so it snaps back. A step not finished on its day stays on that day's old page, and stays Doing. Binning an old page clears the date of a step on it but keeps the step on its board.
+
+**Focus** hides everything except the Doing card's words, with Done and Exit. Done crosses the card off, then lists the To Do cards to pick the next one, which becomes Doing. With nothing left in To Do it says the board is clear. Exit or Escape returns to the board. Focus is state inside the page, not an address, so a reload returns to the board.
+
+**Notes (projects).** Each project has one free-text area under its board for plans and links. It saves as you type (half a second after the last keystroke, and straight away on leaving the notes or the board). There is no separate docs view.
+
+**Archive and delete.** Archive takes a project off the overview and leaves its steps alone. Delete takes a second tap ("Confirm delete project") and then removes the project and all its steps.
+
+**Not in v1:** a time of day on a line, settings (the night switch is the only one), reminders/notifications, project colours, icons, due dates and priorities beyond order, more than one Doing card, stats/streaks, themes beyond night pages, freehand drawing, sharing.
 
 ## 4. Day rules
 
@@ -76,7 +88,7 @@ Layout: the FOCUS design. Warm paper colours, a serif (Spectral) for headings an
 
 ## 5. Data model
 
-Both the local store (Dexie) and Supabase hold the same four tables. Headings add no field: whether a line is a heading is worked out from its `text` each time it is drawn.
+Both the local store (Dexie) and Supabase hold the same five tables. Headings add no field: whether a line is a heading is worked out from its `text` each time it is drawn.
 
 **tasks**
 
@@ -84,17 +96,34 @@ Both the local store (Dexie) and Supabase hold the same four tables. Headings ad
 |---|---|---|
 | `id` | uuid | generated on device |
 | `user_id` | uuid | Supabase auth user; set on sync |
-| `day` | text `YYYY-MM-DD` | logical day |
+| `day` | text `YYYY-MM-DD`, nullable | logical day; null for a project step not yet sent to a day |
 | `text` | text | |
 | `done` | boolean | |
 | `done_at` | timestamp, nullable | |
-| `position` | text | fractional index; sorts lexically; inserting between two lines never renumbers others |
+| `position` | text | fractional index; sorts lexically; inserting between two lines never renumbers others; order on a day's page |
 | `indent` | 0 or 1 | |
 | `mark` | null, `star`, `bang`, `question` | |
 | `notes` | text | free text behind the line, may be empty |
+| `project_id` | text, nullable | the project this step belongs to; null for an ordinary line |
+| `stage` | null, `todo`, `doing` | the board column while not done; Done is `done = true` |
+| `step_position` | text, nullable | fractional index: order within the board column |
 | `created_at` | timestamp | |
 | `updated_at` | timestamp | set on every local change; drives sync and conflicts |
 | `deleted` | boolean | soft delete so deletions sync |
+
+**projects**
+
+| field | type | notes |
+|---|---|---|
+| `id` | uuid | generated on device |
+| `user_id` | uuid | Supabase auth user; set on sync |
+| `name` | text | |
+| `notes` | text | free text, may be empty |
+| `position` | text | fractional index: order on the overview |
+| `archived` | boolean | |
+| `created_at` | timestamp | |
+| `updated_at` | timestamp | set on every local change |
+| `deleted` | boolean | soft delete |
 
 **days**
 
@@ -155,7 +184,7 @@ Stack: React + TypeScript + Vite, vite-plugin-pwa, Dexie, Supabase JS client, Ve
 | `store` | local reads/writes of tasks and days; sets `updated_at`; exposes live queries to the UI | Dexie |
 | `sync` | push/pull between store and Supabase; conflict resolution | store, Supabase client |
 | `auth` | username and password sign-in, session state | Supabase client |
-| UI | header, today's page, task line, old pages, calendar, sync card | store, day, order, auth |
+| UI | header, today's page, task line, old pages, calendar, projects, sync card | store, day, order, auth |
 
 The UI never calls Supabase directly. It only reads and writes `store`.
 
@@ -178,9 +207,9 @@ Rule: nothing ever stops the user writing.
 
 ## 8. Testing
 
-1. **Unit (Vitest):** `day` (04:00 boundary both sides, old page lines either side of the day end), `order` (positions between, before first, after last, many inserts), `sync` merge (newer wins, deletes propagate), heading detection (`# ` and trailing `:`, a symbol alone is not a heading, `#1` is not a heading), old page lines with headings, the calendar (whole weeks from Monday, each day's marks).
-2. **Component (Vitest + Testing Library):** Enter creates a line, Tab/Shift+Tab indents, Backspace on empty line deletes, horizontal drag/swipe toggles crossed-off, click places cursor, old pages cross off and bin, the calendar (pick a day, write on a coming day, past days read only, arrow keys).
-3. **End-to-end (Playwright):** write tasks, cross one off, reload, state persists; a line written in the calendar is on today's page when its day comes. Also used for screenshot verification. To be added once there is UI (user to confirm).
+1. **Unit (Vitest):** `day` (04:00 boundary both sides, old page lines either side of the day end), `order` (positions between, before first, after last, many inserts), `sync` merge (newer wins, deletes propagate), heading detection (`# ` and trailing `:`, a symbol alone is not a heading, `#1` is not a heading), old page lines with headings, the calendar (whole weeks from Monday, each day's marks), projects (the Doing limit, → Today, cross off and uncross, undated steps kept off Today, the Calendar and old pages, next task, archive and delete).
+2. **Component (Vitest + Testing Library):** Enter creates a line, Tab/Shift+Tab indents, Backspace on empty line deletes, horizontal drag/swipe toggles crossed-off, click places cursor, old pages cross off and bin, the calendar (pick a day, write on a coming day, past days read only, arrow keys), the project overview and board (columns, phone tabs and Move menu, Focus).
+3. **End-to-end (Playwright):** write tasks, cross one off, reload, state persists; a line written in the calendar is on today's page when its day comes; a project step goes from a board's To Do to Doing, through Focus and → Today, is crossed off on Today and ends in Done, on desktop and phone. Also used for screenshot verification.
 4. **Manual device pass:** install on phone and laptop; airplane mode, edit, reconnect; both devices match.
 
 ## 9. Open questions

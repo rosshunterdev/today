@@ -46,6 +46,7 @@ export function DragBoard({ day, tomorrow, week, children }: { day: string; tomo
     } else if (drop.kind === 'transfer') {
       const { from, to, id, prevId, nextId } = drop;
       if (to === 'week') {
+        // A project step is refused by the store (nothing written), so it snaps back to where it was.
         void (from === 'old' ? pageLineToGoal : taskToGoal)(id, week, prevId, nextId);
       } else {
         // Today and Tomorrow are both days of tasks: a goal becomes a task there, any other line moves day.

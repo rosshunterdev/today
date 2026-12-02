@@ -1,4 +1,4 @@
-import type { Goal, Task } from '../model';
+import type { Goal, Project, Task } from '../model';
 
 let n = 0;
 
@@ -31,6 +31,21 @@ export function makeGoal(overrides: Partial<Goal> = {}): Goal {
     position: 'a0',
     createdAt: '2026-10-12T00:00:00.000Z',
     updatedAt: '2026-10-12T00:00:00.000Z',
+    deleted: false,
+    ...overrides,
+  };
+}
+
+export function makeProject(overrides: Partial<Project> = {}): Project {
+  n += 1;
+  return {
+    id: `project-${n}`,
+    name: `project ${n}`,
+    notes: '',
+    position: 'a0',
+    archived: false,
+    createdAt: '2026-11-30T00:00:00.000Z',
+    updatedAt: '2026-11-30T00:00:00.000Z',
     deleted: false,
     ...overrides,
   };

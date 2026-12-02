@@ -1308,6 +1308,16 @@ body:has(.kbd-bar) .slip-region {
     bottom: 1.5rem;
   }
 
+  /* The projects pages have no .book around them, so they take its width and margins themselves. */
+  .app > .page {
+    width: min(calc(100% - 7rem), 68rem);
+    margin: 1.125rem auto 1.75rem;
+  }
+
+  .board {
+    padding-top: 1.25rem;
+  }
+
   /* In the right-hand panel's bottom corner, outside its scroll, so it stays put. */
   .bin {
     position: absolute;
@@ -1568,4 +1578,457 @@ body:has(.kbd-bar) .slip-region {
     width: 0.5rem;
     height: 0.5rem;
   }
+}
+
+/* Projects overview: one card per project, its next task under its name. */
+.projects h1,
+.board h1 {
+  margin: 1.5rem 0 0;
+  font: 400 1.75rem/1.2 var(--serif);
+  color: var(--title);
+}
+
+.project-list {
+  display: grid;
+  gap: 0.75rem;
+  margin: 1rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.project-card {
+  display: flex;
+  align-items: stretch;
+  border: 1px solid var(--line-card);
+  border-radius: 11px;
+  background: var(--column);
+}
+
+.project-card[data-dragging='true'] {
+  opacity: 0.6;
+}
+
+.project-link {
+  flex: 1;
+  display: grid;
+  gap: 0.375rem;
+  padding: 1rem 1.125rem;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.project-name {
+  font: 400 1.25rem/1.25 var(--serif);
+}
+
+.project-next {
+  color: var(--secondary);
+}
+
+.project-next[data-waiting='true'] {
+  color: var(--faint);
+}
+
+.project-handle {
+  min-width: 2.75rem;
+  padding: 0 0.75rem;
+  border: 0;
+  background: none;
+  color: var(--faint);
+  cursor: grab;
+}
+
+.project-link:focus-visible,
+.project-handle:focus-visible {
+  outline: 2px solid var(--clay);
+  outline-offset: 2px;
+  border-radius: 11px;
+}
+
+.new-project input {
+  width: 100%;
+  padding: 0.75rem 1rem;
+  border: 1px dashed var(--line-input);
+  border-radius: 11px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+}
+
+.new-project input:focus-visible {
+  outline: 2px solid var(--clay);
+  outline-offset: 2px;
+}
+
+.archive {
+  margin-top: 2rem;
+  color: var(--muted);
+}
+
+.archive summary {
+  cursor: pointer;
+}
+
+.archive ul {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+.archive li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.project-restore {
+  min-height: 2.75rem;
+  padding: 0 1.125rem;
+  border: 1px solid var(--line-input);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--secondary);
+  font: inherit;
+  font-size: 0.84375rem;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+
+.project-restore:focus-visible {
+  outline: 2px solid var(--clay);
+  outline-offset: 2px;
+}
+
+/* Project board: three columns on wide screens; one column and tabs on phones. */
+.pill {
+  min-height: 2.25rem;
+  padding: 0 1rem;
+  border: 1px solid var(--line-input);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--secondary);
+  font: 400 0.84375rem var(--sans);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.pill:focus-visible {
+  outline: 2px solid var(--clay);
+  outline-offset: 2px;
+}
+
+.board-delete {
+  color: var(--danger);
+}
+
+.board-delete[data-confirm='true'] {
+  border-color: var(--danger-line);
+  font-weight: 500;
+}
+
+.board-head {
+  display: grid;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.board-back {
+  color: var(--secondary);
+  text-decoration: none;
+}
+
+.board-head h1 {
+  margin: 0;
+}
+
+.board-name {
+  width: 100%;
+  border: 0;
+  background: none;
+  color: var(--title);
+  font: inherit;
+}
+
+.board-tools {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.board-tabs {
+  display: none;
+}
+
+.board-columns {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.board-column {
+  min-width: 0;
+  min-height: 8rem;
+  padding: 0.75rem;
+  border: 1px solid var(--line-card);
+  border-radius: 0.75rem;
+  background: var(--column);
+}
+
+.board-column h2,
+.board-notes h2 {
+  margin: 0 0 0.5rem;
+  color: var(--muted);
+  font: 400 1rem/1.25 var(--serif);
+}
+
+.board-column ul {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0 0 0.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+.step-card {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+
+.step-card[data-column='doing'] {
+  border-color: var(--clay);
+}
+
+.step-card[data-column='done'] .step-text {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.step-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.step-handle {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.5rem;
+  min-height: 2rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--faint);
+  cursor: grab;
+}
+
+.step-handle svg {
+  width: 0.5rem;
+  height: 0.875rem;
+  fill: currentColor;
+}
+
+.step-handle:focus-visible {
+  outline: 2px solid var(--clay);
+  outline-offset: 2px;
+  border-radius: 0.25rem;
+}
+
+/* While dragged, the card stays behind as a faint placeholder; its copy follows the pointer. */
+.step-card[data-dragging='true'] {
+  opacity: 0.35;
+}
+
+.step-overlay {
+  box-shadow: 0 8px 22px -8px var(--shadow);
+  cursor: grabbing;
+}
+
+.step-overlay .step-handle {
+  cursor: grabbing;
+}
+
+.step-overlay .step-text {
+  overflow: hidden;
+  padding: 0.5rem 0.25rem;
+  white-space: nowrap;
+}
+
+.board-column[data-over='true'] {
+  border-color: var(--clay);
+}
+
+.step-text,
+.step-new {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-overflow: ellipsis;
+}
+
+.step-new {
+  width: 100%;
+  padding: 0.5rem 0.25rem;
+}
+
+.step-delete {
+  border: 0;
+  background: none;
+  color: var(--faint);
+}
+
+/* Shaped like the pills beside it; the caret is two gradient triangles so it takes the theme's ink. */
+.step-move {
+  justify-self: start;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 2.25rem;
+  padding: 0 2.25rem 0 1rem;
+  border: 1px solid var(--line-input);
+  border-radius: 999px;
+  appearance: none;
+  background-color: transparent;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--secondary) 50%),
+    linear-gradient(135deg, var(--secondary) 50%, transparent 50%);
+  background-position:
+    calc(100% - 1.125rem) 55%,
+    calc(100% - 0.8125rem) 55%;
+  background-size: 0.3125rem 0.3125rem;
+  background-repeat: no-repeat;
+  color: var(--secondary);
+  font: 400 0.84375rem var(--sans);
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+
+.step-move:focus-visible {
+  outline: 2px solid var(--clay);
+  outline-offset: 2px;
+}
+
+/* Every column shows side by side and a mouse drags cards between them: no Move menu needed. */
+@media (min-width: 64rem) and (pointer: fine) {
+  .step-move {
+    display: none;
+  }
+}
+
+.step-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.step-on-today {
+  color: var(--secondary);
+  font-size: 0.875rem;
+}
+
+.board-notes {
+  margin-top: 1.5rem;
+}
+
+.board-notes textarea {
+  width: 100%;
+  min-height: 8rem;
+  padding: 0.75rem;
+  border: 1px solid var(--line-input);
+  border-radius: 0.75rem;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+}
+
+@media (max-width: 63.99rem) {
+  .board-tabs {
+    display: flex;
+    gap: 0.5rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .board-tabs [role='tab'] {
+    padding: 0.5rem 0.875rem;
+    border: 1px solid var(--line-card);
+    border-radius: 999px;
+    background: none;
+    color: var(--secondary);
+    font: inherit;
+  }
+
+  .board-tabs [aria-selected='true'] {
+    border-color: var(--ink);
+    color: var(--ink);
+  }
+
+  .board-columns {
+    grid-template-columns: 1fr;
+  }
+
+  .board-columns[data-show='todo'] .board-column:not([data-column='todo']),
+  .board-columns[data-show='doing'] .board-column:not([data-column='doing']),
+  .board-columns[data-show='done'] .board-column:not([data-column='done']) {
+    display: none;
+  }
+
+  .board-column h2 {
+    display: none;
+  }
+}
+
+/* Focus mode: the one Doing card, alone on the page. */
+.focus {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5rem;
+  padding: 2rem 1.5rem calc(env(safe-area-inset-bottom) + 2rem);
+  background: var(--surface);
+  text-align: center;
+}
+
+.focus .focus-task {
+  max-width: 32rem;
+  margin: 0;
+  color: var(--title);
+  font: 400 2rem/1.25 var(--serif);
+}
+
+.focus-ask {
+  color: var(--secondary);
+  font: 400 1.25rem/1.4 var(--serif);
+}
+
+.focus-pick {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+.focus-exit {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 1rem);
+  right: 1rem;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
 }
