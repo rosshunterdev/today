@@ -52,7 +52,11 @@ export function AdminView({ today }: { today: string }) {
           list="admin"
           placeholder="anything to sort out?"
           startFocus={false}
-          onDone={(task) => void fileDone(task.id, today, task.text)}
+          onDone={(task) => {
+            // The job leaves the list, so focus goes to the heading rather than falling to the page.
+            document.getElementById('admin-heading')?.focus();
+            void fileDone(task.id, today, task.text);
+          }}
           onMoveToday={(task) => {
             document.getElementById('admin-heading')?.focus();
             void pageLineToTodayEnd(task.id, today);

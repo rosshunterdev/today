@@ -38,6 +38,8 @@ describe('AdminView', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Cross off email IRD' }));
     await waitFor(() => expect(screen.queryAllByRole('textbox', { name: 'Job' })).toHaveLength(0));
     expect((await listDay(TODAY))[0]).toMatchObject({ text: 'email IRD', done: true });
+    // The crossed-off line left the list, so focus lands on the heading instead of falling to the page.
+    expect(screen.getByRole('heading', { name: 'Admin', level: 1 })).toHaveFocus();
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'undo' }));
     });
