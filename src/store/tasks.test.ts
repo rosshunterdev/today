@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { db } from './db';
 import { listOldPages } from './pages';
 import { makeTask } from '../test/factories';
-import { listDay, listBetween, addTask, updateText, setIndent, setMark, setDone, setNotes, deleteTask, moveTask, restoreTask, taskToDay } from './tasks';
+import { listAdmin, listDay, listBetween, addTask, updateText, setIndent, setMark, setDone, setNotes, deleteTask, moveTask, restoreTask, taskToDay } from './tasks';
 
 const DAY = '2026-10-02';
 const texts = async () => (await listDay(DAY)).map((t) => t.text);
@@ -22,6 +22,33 @@ describe('tasks store', () => {
     expect(await texts()).toEqual(['dated']);
     expect((await listBetween('2026-01-01', '2026-12-31')).map((t) => t.text)).toEqual(['dated']);
     expect(await listOldPages('2026-12-31')).toHaveLength(1);
+  });
+
+  it('lists Admin jobs: undated, no project, not deleted, in order', async () => {
+    await addTask(DAY, { text: 'dated' });
+    await db.tasks.add(makeTask({ id: 'step', day: null, projectId: 'p1', stage: 'todo', stepPosition: 'a0' }));
+    await db.tasks.add(makeTask({ id: 'gone', day: null, position: 'a0', deleted: true }));
+    await db.tasks.add(makeTask({ id: 'b', day: null, position: 'a2', text: 'second' }));
+    await db.tasks.add(makeTask({ id: 'a', day: null, position: 'a1', text: 'first', projectId: null }));
+    expect((await listAdmin()).map((t) => t.text)).toEqual(['first', 'second']);
+    expect(await texts()).toEqual(['dated']);
+  });
+
+  it('adds to Admin when the day is null, after the last job', async () => {
+    const one = await addTask(null, { text: 'renew rego' });
+    const two = await addTask(null, { text: 'email IRD' });
+    expect(one.day).toBeNull();
+    expect(two.position > one.position).toBe(true);
+    expect((await listAdmin()).map((t) => t.text)).toEqual(['renew rego', 'email IRD']);
+  });
+
+  it('restores a binned Admin job before a job that took its place', async () => {
+    await db.tasks.add(makeTask({ id: 'binned', day: null, position: 'a1', deleted: true }));
+    await db.tasks.add(makeTask({ id: 'newer', day: null, position: 'a1' }));
+    await restoreTask('binned');
+    const rows = await listAdmin();
+    expect(rows.map((t) => t.id)).toEqual(['binned', 'newer']);
+    expect(rows[0].position).not.toBe(rows[1].position);
   });
 
   it('restores a deleted step that has no day', async () => {

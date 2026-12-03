@@ -1,14 +1,14 @@
 import { useCallback, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
-import { addTask, deleteTask, listDay, setDone, setIndent, setMark, setNotes, updateText } from '../store/tasks';
+import { addTask, deleteTask, listPage, setDone, setIndent, setMark, setNotes, updateText } from '../store/tasks';
 import { nextMark } from '../marks';
 import { isHeading } from '../heading';
 import { TaskLine } from './TaskLine';
 import { GhostLine } from './GhostLine';
 import { usePointerCoarse } from './usePointerCoarse';
 import { KeyboardBar } from './KeyboardBar';
-import type { ListId } from '../order/drop';
+import type { Task } from '../model';
 
 export const GHOST = 'ghost';
 
@@ -16,19 +16,24 @@ export const GHOST = 'ghost';
 const NAMES = {
   today: { line: 'Task', ghost: 'New task' },
   tomorrow: { line: 'Tomorrow task', ghost: 'New tomorrow task' },
+  admin: { line: 'Job', ghost: 'New job' },
 };
 
 interface NotebookPageProps {
-  day: string;
-  list?: Extract<ListId, 'today' | 'tomorrow'>;
+  day: string | null; // null: Admin, the jobs with no day
+  list?: 'today' | 'tomorrow' | 'admin';
   placeholder?: string;
   // Whether the cursor starts in the writing line. Left out, it does on mouse/trackpad devices only:
   // phones can't raise the keyboard without a tap, so focusing there would only show the bar with no keyboard.
   startFocus?: boolean;
+  // Admin files a crossed-off job under today; left out, crossing off toggles done in place.
+  onDone?: (task: Task) => void;
+  // Admin's > on each line that isn't a heading.
+  onMoveToday?: (task: Task, button: HTMLButtonElement) => void;
 }
 
-export function NotebookPage({ day, list = 'today', placeholder = "what's on today?", startFocus }: NotebookPageProps) {
-  const tasks = useLiveQuery(() => listDay(day), [day]);
+export function NotebookPage({ day, list = 'today', placeholder = "what's on today?", startFocus, onDone, onMoveToday }: NotebookPageProps) {
+  const tasks = useLiveQuery(() => listPage(day), [day]);
   const [focusId, setFocusId] = useState<string | null>(() =>
     (startFocus ?? !window.matchMedia('(pointer: coarse)').matches) ? GHOST : null,
   );
@@ -85,9 +90,10 @@ export function NotebookPage({ day, list = 'today', placeholder = "what's on tod
               onEnter={() => void handleEnter(i)}
               onBackspaceEmpty={() => void handleBackspaceEmpty(i)}
               onIndent={(indent) => void setIndent(task.id, indent)}
-              onToggleDone={() => void setDone(task.id, !task.done)}
+              onToggleDone={() => (onDone ? onDone(task) : void setDone(task.id, !task.done))}
               onCycleMark={() => void setMark(task.id, nextMark(task.mark))}
               onNotes={(notes) => void setNotes(task.id, notes)}
+              onMoveToday={onMoveToday && !isHeading(task.text) ? (button) => onMoveToday(task, button) : undefined}
             />
           ))}
           <GhostLine

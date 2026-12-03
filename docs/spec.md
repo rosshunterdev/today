@@ -25,7 +25,7 @@ Phone and laptop. Installable web app (PWA), one codebase, synced between device
 
 ## 3. Experience
 
-Layout: the FOCUS design. Warm paper colours, a serif (Spectral) for headings and a sans (Karla) for lines, hairline rules and pill buttons. A header runs across the top: the FOCUS wordmark, links to the three views (Today, Calendar and Projects), and the cloud and moon. On Today the day's date is a large numeral at the top. Wide screens show two panels side by side, centred and at most 68rem across: today on the left, This week and old pages on the right. Type grows only a little with the window (up to 1.125 times on very wide screens). Phones show one page at a time, and a button in the corner turns to the other. Retired: the dot-grid journal the app began with. Parked alternatives: free page and desk scraps.
+Layout: the FOCUS design. Warm paper colours, a serif (Spectral) for headings and a sans (Karla) for lines, hairline rules and pill buttons. A header runs across the top: the FOCUS wordmark, links to the four views (Today, Calendar, Projects and Admin), and the cloud and moon. On Today the day's date is a large numeral at the top. Wide screens show two panels side by side, centred and at most 68rem across: today on the left, This week and old pages on the right. Type grows only a little with the window (up to 1.125 times on very wide screens). Phones show one page at a time, and a button in the corner turns to the other. Retired: the dot-grid journal the app began with. Parked alternatives: free page and desk scraps.
 
 | Action | Desktop | Phone |
 |---|---|---|
@@ -73,6 +73,8 @@ A project's page holds its name (edited in place), Archive and Delete, a board a
 
 **Archive and delete.** Archive takes a project off the overview and leaves its steps alone. Delete takes a second tap ("Confirm delete project") and then removes the project and all its steps.
 
+**Admin.** The fourth view, a drawer for loose jobs that have no date and no project ("renew rego", "email IRD"), so they wait without crowding today. It is one list written like today's page, with the same sub-steps, marks, notes, headings, reordering and bin; an empty list shows "anything to sort out?". A job gets in by typing it there, or by dragging a line from Today, Tomorrow or an old page onto the Admin tray beside the bin (always shown on wide screens, shown while a line is lifted on phones). Week goals and project steps dropped on the tray snap back. The > at the end of a job sends it to the end of today, open; from then on it is an ordinary line. Crossing a job off in Admin files it under today, crossed off, so it leaves Admin and shows on today's page and in the calendar; the slip says "done" and its undo puts the job back in Admin. Nothing moves into or out of Admin by itself. Times and alerts belong to a separate reminders app (D-045). The view is kept in the address ().
+
 **Not in v1:** a time of day on a line, settings (the night switch is the only one), reminders/notifications, project colours, icons, due dates and priorities beyond order, more than one Doing card, stats/streaks, themes beyond night pages, freehand drawing, sharing.
 
 ## 4. Day rules
@@ -96,7 +98,7 @@ Both the local store (Dexie) and Supabase hold the same five tables. Headings ad
 |---|---|---|
 | `id` | uuid | generated on device |
 | `user_id` | uuid | Supabase auth user; set on sync |
-| `day` | text `YYYY-MM-DD`, nullable | logical day; null for a project step not yet sent to a day |
+| `day` | text `YYYY-MM-DD`, nullable | logical day; null for a project step not yet sent to a day, or for an Admin job (null day and no project). Dexie leaves null out of indexes, so Admin is found by filtering every row. |
 | `text` | text | |
 | `done` | boolean | |
 | `done_at` | timestamp, nullable | |
