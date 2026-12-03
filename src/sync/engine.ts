@@ -24,15 +24,21 @@ export async function syncOnce(
   const active = opts.active ?? (() => true);
   const days = new Set<string>();
   const weeks = new Set<string>();
+  let admin = false;
   for (const table of SYNC_TABLES) {
     const pulled = await pull(remote, table, pageSize, active);
     if (!pulled) return;
-    // An undated project step has no page, so it has no page positions to repair.
-    if (table === 'tasks') for (const r of pulled) if (r.day) days.add(r.day as string);
+    // An undated project step sits only on its board, so it has no page positions to repair; an Admin job (no day, no project) does.
+    if (table === 'tasks') {
+      for (const r of pulled) {
+        if (r.day) days.add(r.day as string);
+        else if (!r.projectId) admin = true;
+      }
+    }
     if (table === 'goals') for (const r of pulled) weeks.add(r.week as string);
   }
   if (!active()) return;
-  await repairPositions([...days], [...weeks]);
+  await repairPositions([...days], [...weeks], admin);
   for (const table of SYNC_TABLES) if (!(await push(remote, table, pageSize, active))) return;
 }
 
