@@ -1325,6 +1325,14 @@ body:has(.kbd-bar) .slip-region {
     bottom: 1.5rem;
     z-index: 2;
   }
+
+  /* Admin is one scrolling panel with the bin inside it: held in its bottom-right corner while the jobs scroll. */
+  .admin .bin {
+    position: sticky;
+    right: auto;
+    bottom: 0;
+    margin: 1rem 0 0 auto;
+  }
 }
 
 /* The calendar. A month of tiles; each tile is a small copy of its day's list, one ring per line. */
@@ -1582,7 +1590,8 @@ body:has(.kbd-bar) .slip-region {
 
 /* Projects overview: one card per project, its next task under its name. */
 .projects h1,
-.board h1 {
+.board h1,
+.admin h1 {
   margin: 1.5rem 0 0;
   font: 400 1.75rem/1.2 var(--serif);
   color: var(--title);

@@ -19,6 +19,7 @@ import { AppHeader, type View } from './ui/AppHeader';
 import { CalendarView } from './ui/CalendarView';
 import { ProjectsView } from './ui/ProjectsView';
 import { ProjectBoard } from './ui/ProjectBoard';
+import { AdminView } from './ui/AdminView';
 import { routeFromHash, type Route } from './ui/route';
 
 type Side = 'today' | 'more';
@@ -57,7 +58,9 @@ export function App() {
     <BinProvider>
       <div className="app">
         <AppHeader view={view} onView={(v) => setRoute({ view: v })} />
-        {route.view === 'calendar' ? (
+        {route.view === 'admin' ? (
+          <AdminView today={today} />
+        ) : route.view === 'calendar' ? (
           <CalendarView today={today} />
         ) : route.view === 'projects' ? (
           <ProjectsView today={today} />

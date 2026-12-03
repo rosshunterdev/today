@@ -18,6 +18,28 @@ import { listOldPages, pageLineToGoal } from '../store/pages';
 import { collide, resolveDrop } from '../order/drop';
 import { useBin } from './useBin';
 
+// The sensors every page of lines uses: a short mouse move, a long press on touch, and the keyboard.
+export function useLineSensors() {
+  return useSensors(
+    useSensor(MouseSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 300, tolerance: 8 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
+}
+
+// Drawn above everything, so a line can leave a scrolling list without being clipped.
+export function LineDragOverlay({ text }: { text: string | null }) {
+  return (
+    <DragOverlay dropAnimation={null}>
+      {text !== null && (
+        <div className="line drag-overlay">
+          <span className="line-text">{text}</span>
+        </div>
+      )}
+    </DragOverlay>
+  );
+}
+
 // One drag context for today's page, Tomorrow, the week note and the old pages, so a line can move between them.
 export function DragBoard({ day, tomorrow, week, children }: { day: string; tomorrow: string; week: string; children: ReactNode }) {
   const taskIds = useLiveQuery(async () => (await listDay(day)).map((t) => t.id), [day]) ?? [];
@@ -26,11 +48,7 @@ export function DragBoard({ day, tomorrow, week, children }: { day: string; tomo
   const oldIds = useLiveQuery(async () => (await listOldPages(day)).flatMap((p) => p.lines.map((l) => l.id)), [day]) ?? [];
   const { bin } = useBin();
   const [dragText, setDragText] = useState<string | null>(null);
-  const sensors = useSensors(
-    useSensor(MouseSensor, { activationConstraint: { distance: 4 } }),
-    useSensor(TouchSensor, { activationConstraint: { delay: 300, tolerance: 8 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
-  );
+  const sensors = useLineSensors();
 
   function handleDragStart({ active }: DragStartEvent) {
     setDragText(String(active.data.current?.text ?? ''));
@@ -65,14 +83,7 @@ export function DragBoard({ day, tomorrow, week, children }: { day: string; tomo
       onDragCancel={() => setDragText(null)}
     >
       {children}
-      {/* Drawn above everything, so a line can leave the scrolling week note without being clipped. */}
-      <DragOverlay dropAnimation={null}>
-        {dragText !== null && (
-          <div className="line drag-overlay">
-            <span className="line-text">{dragText}</span>
-          </div>
-        )}
-      </DragOverlay>
+      <LineDragOverlay text={dragText} />
     </DndContext>
   );
 }
