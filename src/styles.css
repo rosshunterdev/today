@@ -107,7 +107,8 @@ body {
 
 .navlinks {
   display: flex;
-  gap: 1.75rem;
+  /* Four links, the cloud and the moon share a phone's width, so the gaps narrow with it. */
+  gap: min(1.75rem, 3.5vw);
   padding-left: 0.25rem;
   font: 400 1rem/1.25 var(--serif);
 }
@@ -161,6 +162,18 @@ body {
 .sync-button svg {
   width: 1.25rem;
   height: 1.25rem;
+}
+
+/* The narrowest phones: a little smaller type and switches, so the header stays on one line. */
+@media (max-width: 24rem) {
+  .navlinks {
+    font-size: 0.9375rem;
+  }
+
+  .theme-switch,
+  .sync-button {
+    width: 2.5rem;
+  }
 }
 
 .theme-switch:focus-visible,
@@ -1380,11 +1393,18 @@ body:has(.kbd-bar) .slip-region {
     z-index: 2;
   }
 
+  .admin {
+    display: flex;
+    flex-direction: column;
+  }
+
   .admin .bin {
     position: sticky;
     right: auto;
     bottom: 0;
-    margin: 1rem 0 0 auto;
+    flex: none;
+    align-self: flex-end;
+    margin-top: auto;
   }
 }
 
