@@ -2,8 +2,8 @@ import { closestCenter, pointerWithin, type Collision, type CollisionDetection, 
 import { neighboursAfterMove } from './reorder';
 
 export type ListId = 'today' | 'tomorrow' | 'week';
-// Where a dragged line can come from. Old page lines can be dragged out but never dropped onto.
-export type LineSource = ListId | 'old';
+// Where a dragged line can come from. Old page lines can be dragged out but never dropped onto. Admin has its own view.
+export type LineSource = ListId | 'old' | 'admin';
 // The corner buttons turn between today's side and the week's side on phones. Tomorrow is on today's side, so it has none.
 export type CornerList = 'today' | 'week';
 
