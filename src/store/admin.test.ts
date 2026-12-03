@@ -1,0 +1,96 @@
+import { describe, it, expect, beforeEach } from 'vitest';
+import { db } from './db';
+import { makeTask } from '../test/factories';
+import { addTask, listAdmin, listDay } from './tasks';
+import { fileAdminDone, taskToAdmin, taskToAdminEnd, unfileAdminDone } from './admin';
+
+const TODAY = '2026-12-03';
+const OLD = '2026-10-01T00:00:00.000Z';
+
+beforeEach(async () => {
+  await db.tasks.clear();
+});
+
+describe('admin store', () => {
+  it('moves a Today line to the end of Admin, open, as a new row', async () => {
+    await addTask(null, { text: 'first job' });
+    const line = await addTask(TODAY, { text: 'email IRD' });
+    await db.tasks.update(line.id, { done: true, doneAt: OLD, mark: 'star', notes: 'ref 123' });
+    const moved = (await taskToAdminEnd(line.id))!;
+    expect(moved.id).not.toBe(line.id);
+    expect(moved).toMatchObject({ day: null, done: false, doneAt: null, mark: 'star', notes: 'ref 123', text: 'email IRD' });
+    expect(moved.updatedAt > OLD).toBe(true);
+    expect((await db.tasks.get(line.id))!.deleted).toBe(true);
+    expect((await listAdmin()).map((t) => t.text)).toEqual(['first job', 'email IRD']);
+    expect(await listDay(TODAY)).toEqual([]);
+  });
+
+  it('places a moved line between neighbours', async () => {
+    const a = await addTask(null, { text: 'a' });
+    const c = await addTask(null, { text: 'c' });
+    const b = await addTask(TODAY, { text: 'b' });
+    await taskToAdmin(b.id, a.id, c.id);
+    expect((await listAdmin()).map((t) => t.text)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('refuses a project step and a missing or deleted line', async () => {
+    await db.tasks.add(makeTask({ id: 'step', day: TODAY, projectId: 'p1', stage: 'todo', stepPosition: 'a0' }));
+    await db.tasks.add(makeTask({ id: 'gone', day: TODAY, deleted: true }));
+    expect(await taskToAdminEnd('step')).toBeNull();
+    expect(await taskToAdminEnd('gone')).toBeNull();
+    expect(await taskToAdminEnd('nope')).toBeNull();
+    expect((await db.tasks.get('step'))!.deleted).toBe(false);
+    expect(await listAdmin()).toEqual([]);
+  });
+
+  it('files a crossed-off job under the end of today in one write', async () => {
+    await addTask(TODAY, { text: 'already today' });
+    const job = await addTask(null, { text: 'renew rego' });
+    const old = await fileAdminDone(job.id, TODAY);
+    expect(old).toBe(job.position);
+    const row = (await db.tasks.get(job.id))!;
+    expect(row).toMatchObject({ day: TODAY, done: true, deleted: false });
+    expect(row.doneAt).not.toBeNull();
+    expect(row.updatedAt >= job.updatedAt).toBe(true);
+    expect((await listDay(TODAY)).map((t) => t.text)).toEqual(['already today', 'renew rego']);
+    expect(await listAdmin()).toEqual([]);
+  });
+
+  it('refuses to file a job that is no longer in Admin', async () => {
+    await db.tasks.add(makeTask({ id: 'moved', day: TODAY }));
+    await db.tasks.add(makeTask({ id: 'binned', day: null, deleted: true }));
+    await db.tasks.add(makeTask({ id: 'step', day: null, projectId: 'p1' }));
+    await db.tasks.add(makeTask({ id: 'done', day: null, done: true, doneAt: OLD }));
+    for (const id of ['moved', 'binned', 'step', 'done', 'nope']) expect(await fileAdminDone(id, TODAY)).toBeNull();
+    expect((await db.tasks.get('moved'))!.updatedAt).toBe('2026-10-01T00:00:00.000Z');
+  });
+
+  it('unfiles a job back to its Admin place, open', async () => {
+    const a = await addTask(null, { text: 'a' });
+    const job = await addTask(null, { text: 'job' });
+    const old = (await fileAdminDone(job.id, TODAY))!;
+    await unfileAdminDone(job.id, old);
+    expect((await db.tasks.get(job.id))!).toMatchObject({ day: null, done: false, doneAt: null, position: old });
+    expect((await listAdmin()).map((t) => t.id)).toEqual([a.id, job.id]);
+    expect(await listDay(TODAY)).toEqual([]);
+  });
+
+  it('unfiles before a job that took its place meanwhile', async () => {
+    const job = await addTask(null, { text: 'job' });
+    const old = (await fileAdminDone(job.id, TODAY))!;
+    const newer = await addTask(null, { text: 'newer' });
+    expect(newer.position).toBe(old); // the only Admin job, so it gets the same first position
+    await unfileAdminDone(job.id, old);
+    const rows = await listAdmin();
+    expect(rows.map((t) => t.text)).toEqual(['job', 'newer']);
+    expect(rows[0].position).not.toBe(rows[1].position);
+  });
+
+  it('does not unfile a job that was binned meanwhile', async () => {
+    const job = await addTask(null, { text: 'job' });
+    const old = (await fileAdminDone(job.id, TODAY))!;
+    await db.tasks.update(job.id, { deleted: true });
+    await unfileAdminDone(job.id, old);
+    expect((await db.tasks.get(job.id))!.day).toBe(TODAY);
+  });
+});
