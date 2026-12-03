@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { LineSource } from '../order/drop';
 import { deleteTask, restoreTask } from '../store/tasks';
 import { deleteGoal, restoreGoal } from '../store/goals';
+import { fileAdminDone, unfileAdminDone } from '../store/admin';
 import { UndoSlip } from './UndoSlip';
 
 export interface BinnedLine {
@@ -12,6 +13,8 @@ export interface BinnedLine {
 
 export interface BinApi {
   bin: (line: BinnedLine) => Promise<void>;
+  // Admin: cross off a job and file it under today, with the same slip and undo.
+  fileDone: (id: string, today: string, text: string) => Promise<void>;
   undo: () => Promise<void>;
 }
 
@@ -22,11 +25,13 @@ export const SLIP_MS = 5000;
 const remove = (line: BinnedLine) => (line.from === 'week' ? deleteGoal(line.id) : deleteTask(line.id));
 const restore = (line: BinnedLine) => (line.from === 'week' ? restoreGoal(line.id) : restoreTask(line.id));
 
+type Slip = { kind: 'bin'; line: BinnedLine } | { kind: 'filed'; id: string; text: string; position: string };
+
 const BinContext = createContext<BinApi | null>(null);
 
-// The one way to throw a line away, so every bin, by drag or by key, gets the undo slip.
+// The one way to throw a line away or file a done job, so each gets the undo slip.
 export function BinProvider({ children }: { children: ReactNode }) {
-  const [last, setLast] = useState<BinnedLine | null>(null);
+  const [last, setLast] = useState<Slip | null>(null);
   const [paused, setPaused] = useState(false);
   const lastRef = useRef(last);
   lastRef.current = last;
@@ -35,14 +40,22 @@ export function BinProvider({ children }: { children: ReactNode }) {
     await remove(line);
     // A slip removed from under the pointer or focus never hears it leave, so each bin starts unpaused.
     setPaused(false);
-    setLast(line);
+    setLast({ kind: 'bin', line });
+  }, []);
+
+  const fileDone = useCallback(async (id: string, today: string, text: string) => {
+    const position = await fileAdminDone(id, today);
+    if (position === null) return;
+    setPaused(false);
+    setLast({ kind: 'filed', id, text, position });
   }, []);
 
   const undo = useCallback(async () => {
-    const line = lastRef.current;
-    if (!line) return;
+    const slip = lastRef.current;
+    if (!slip) return;
     setLast(null);
-    await restore(line);
+    if (slip.kind === 'bin') await restore(slip.line);
+    else await unfileAdminDone(slip.id, slip.position);
   }, []);
 
   // Each new bin starts the count again.
@@ -65,11 +78,14 @@ export function BinProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [last, undo]);
 
-  const api = useMemo(() => ({ bin, undo }), [bin, undo]);
+  const api = useMemo(() => ({ bin, fileDone, undo }), [bin, fileDone, undo]);
   return (
     <BinContext.Provider value={api}>
       {children}
-      <UndoSlip text={last?.text ?? null} onUndo={() => void undo()} onPause={setPaused} />
+      <UndoSlip
+        text={last ? (last.kind === 'bin' ? last.line.text : last.text) : null}
+        verb={last?.kind === 'filed' ? 'done' : 'binned'}
+        onUndo={() => void undo()} onPause={setPaused} />
     </BinContext.Provider>
   );
 }
