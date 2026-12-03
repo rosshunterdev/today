@@ -15,6 +15,7 @@ import { weekOf } from './day/week';
 import { LIST_DROP_ID } from './order/drop';
 import { Bin } from './ui/Bin';
 import { BinProvider } from './ui/useBin';
+import { AdminTray } from './ui/AdminTray';
 import { AppHeader, type View } from './ui/AppHeader';
 import { CalendarView } from './ui/CalendarView';
 import { ProjectsView } from './ui/ProjectsView';
@@ -83,6 +84,7 @@ export function App() {
                 <PageCorner to="today" label="back to today" onTurn={() => turn('today')} />
               </aside>
               <Bin />
+              <AdminTray />
             </div>
           </DragBoard>
         )}
