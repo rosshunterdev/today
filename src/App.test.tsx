@@ -116,6 +116,16 @@ describe('App', () => {
     expect(await screen.findByRole('heading', { name: 'Projects', level: 1 })).toBeInTheDocument();
   });
 
+  it('opens Admin from the header and keeps it in the address', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(screen.getByRole('link', { name: 'Admin' }));
+    expect(window.location.hash).toBe('#admin');
+    expect(screen.getByRole('link', { name: 'Admin' })).toHaveAttribute('aria-current', 'page');
+    expect(await screen.findByRole('heading', { name: 'Admin', level: 1 })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'New job' })).toHaveAttribute('placeholder', 'anything to sort out?');
+  });
+
   it('opens a project board from its address', async () => {
     const { addProject } = await import('./store/projects');
     const p = await addProject('Vonuts');

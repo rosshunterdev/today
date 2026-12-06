@@ -2,7 +2,7 @@ import type { Table } from 'dexie';
 import { db, type SyncFields } from './db';
 import { KEY, type LocalRow, type TableName } from '../sync/rows';
 import { positionRepairs } from '../order/repair';
-import { nowIso } from './tasks';
+import { listAdmin, nowIso } from './tasks';
 
 export type { TableName } from '../sync/rows';
 
@@ -46,12 +46,16 @@ export function markPushed(name: TableName, rows: LocalRow[]): Promise<void> {
   });
 }
 
-export function repairPositions(days: string[], weeks: string[]): Promise<void> {
+// With `admin`, also repair the Admin list (jobs with no day and no project), when a pulled row may have joined it.
+export function repairPositions(days: string[], weeks: string[], admin = false): Promise<void> {
   return db.transaction('rw', db.tasks, db.goals, async () => {
     const now = nowIso();
     for (const day of days) {
       const live = (await db.tasks.where('day').equals(day).toArray()).filter((t) => !t.deleted);
       for (const m of positionRepairs(live)) await db.tasks.update(m.id, { position: m.position, updatedAt: now });
+    }
+    if (admin) {
+      for (const m of positionRepairs(await listAdmin())) await db.tasks.update(m.id, { position: m.position, updatedAt: now });
     }
     for (const week of weeks) {
       const live = (await db.goals.where('week').equals(week).toArray()).filter((g) => !g.deleted);

@@ -15,10 +15,12 @@ import { weekOf } from './day/week';
 import { LIST_DROP_ID } from './order/drop';
 import { Bin } from './ui/Bin';
 import { BinProvider } from './ui/useBin';
+import { AdminTray } from './ui/AdminTray';
 import { AppHeader, type View } from './ui/AppHeader';
 import { CalendarView } from './ui/CalendarView';
 import { ProjectsView } from './ui/ProjectsView';
 import { ProjectBoard } from './ui/ProjectBoard';
+import { AdminView } from './ui/AdminView';
 import { routeFromHash, type Route } from './ui/route';
 
 type Side = 'today' | 'more';
@@ -57,7 +59,9 @@ export function App() {
     <BinProvider>
       <div className="app">
         <AppHeader view={view} onView={(v) => setRoute({ view: v })} />
-        {route.view === 'calendar' ? (
+        {route.view === 'admin' ? (
+          <AdminView today={today} />
+        ) : route.view === 'calendar' ? (
           <CalendarView today={today} />
         ) : route.view === 'projects' ? (
           <ProjectsView today={today} />
@@ -80,6 +84,7 @@ export function App() {
                 <PageCorner to="today" label="back to today" onTurn={() => turn('today')} />
               </aside>
               <Bin />
+              <AdminTray />
             </div>
           </DragBoard>
         )}

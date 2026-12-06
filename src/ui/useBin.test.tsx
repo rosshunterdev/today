@@ -4,9 +4,11 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { BinProvider, SLIP_MS, useBin, type BinApi, type BinnedLine } from './useBin';
 import { deleteTask, restoreTask } from '../store/tasks';
 import { deleteGoal, restoreGoal } from '../store/goals';
+import { fileAdminDone, unfileAdminDone } from '../store/admin';
 
 vi.mock('../store/tasks', () => ({ deleteTask: vi.fn(async () => {}), restoreTask: vi.fn(async () => {}) }));
 vi.mock('../store/goals', () => ({ deleteGoal: vi.fn(async () => {}), restoreGoal: vi.fn(async () => {}) }));
+vi.mock('../store/admin', () => ({ fileAdminDone: vi.fn(async () => 'a5'), unfileAdminDone: vi.fn(async () => {}) }));
 
 let api: BinApi;
 function Grab() {
@@ -130,5 +132,35 @@ describe('bin', () => {
     await binLine(milk);
     later(SLIP_MS);
     expect(undoButton()).toBeNull();
+  });
+});
+
+describe('filing a done job', () => {
+  async function file() {
+    await act(async () => {
+      await api.fileDone('j1', '2026-12-03', 'renew rego');
+    });
+  }
+
+  it('files it and offers an undo that puts it back in Admin', async () => {
+    await file();
+    expect(fileAdminDone).toHaveBeenCalledWith('j1', '2026-12-03');
+    expect(screen.getByRole('status')).toHaveTextContent('done “renew rego”');
+    await act(async () => {
+      fireEvent.click(undoButton()!);
+    });
+    expect(unfileAdminDone).toHaveBeenCalledWith('j1', 'a5');
+    expect(restoreTask).not.toHaveBeenCalled();
+  });
+
+  it('shows no slip when the store refused to file', async () => {
+    vi.mocked(fileAdminDone).mockResolvedValueOnce(null);
+    await file();
+    expect(undoButton()).toBeNull();
+  });
+
+  it('still says binned for a bin', async () => {
+    await binLine(milk);
+    expect(slip()).toHaveTextContent('binned “buy milk”');
   });
 });

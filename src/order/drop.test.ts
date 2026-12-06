@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { CollisionDetection } from '@dnd-kit/core';
-import { collide, resolveDrop, BIN_ID, CORNER_ID, LIST_DROP_ID, OLD_DROP_ID, type ListId } from './drop';
+import { collide, resolveDrop, ADMIN_TRAY_ID, BIN_ID, CORNER_ID, LIST_DROP_ID, OLD_DROP_ID, type ListId } from './drop';
 
 const lists = { today: ['t1', 't2', 't3'], tomorrow: ['m1', 'm2'], week: ['g1', 'g2'] };
 
@@ -71,6 +71,13 @@ describe('resolveDrop', () => {
     expect(resolveDrop(lists, 'g1', BIN_ID)).toEqual({ kind: 'bin', from: 'week', id: 'g1' });
     expect(resolveDrop(lists, 'o1', BIN_ID, ['o1'])).toEqual({ kind: 'bin', from: 'old', id: 'o1' });
     expect(resolveDrop(lists, 'unknown', BIN_ID)).toEqual({ kind: 'none' });
+  });
+
+  it('sends a task line to Admin from the tray, but never a goal', () => {
+    expect(resolveDrop(lists, 't2', ADMIN_TRAY_ID)).toEqual({ kind: 'admin', from: 'today', id: 't2' });
+    expect(resolveDrop(lists, 'm1', ADMIN_TRAY_ID)).toEqual({ kind: 'admin', from: 'tomorrow', id: 'm1' });
+    expect(resolveDrop(lists, 'o1', ADMIN_TRAY_ID, ['o1'])).toEqual({ kind: 'admin', from: 'old', id: 'o1' });
+    expect(resolveDrop(lists, 'g1', ADMIN_TRAY_ID)).toEqual({ kind: 'none' });
   });
 });
 
@@ -190,6 +197,15 @@ describe('collide', () => {
 
   it('on a phone, a drop on the floating bin means bin, even over a line', () => {
     expect(run('today', { x: 200, y: 636 }, phoneWithBin)).toEqual([BIN_ID]);
+  });
+
+  it('on a phone, a drop on the floating Admin tray means Admin, even over a line', () => {
+    const phoneWithTray: Box[] = [...phoneWithBin, { id: ADMIN_TRAY_ID, top: 608, left: 40, width: 120, height: 56 }];
+    expect(run('today', { x: 100, y: 636 }, phoneWithTray)).toEqual([ADMIN_TRAY_ID]);
+  });
+
+  it('keyboard drags never land on the Admin tray', () => {
+    expect(run('today', null, [...boxes, { id: ADMIN_TRAY_ID, top: 80, left: 0, width: 600, height: 36 }])[0]).toBe('t1');
   });
 
   it('keyboard drags never land in the bin, even when it is nearest', () => {

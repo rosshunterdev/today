@@ -15,14 +15,30 @@ export async function listBetween(from: string, to: string): Promise<Task[]> {
   return rows.filter((t) => !t.deleted);
 }
 
+// Admin: jobs with no day and no project. Dexie leaves null out of indexes, so this reads every row and filters.
+export async function listAdmin(): Promise<Task[]> {
+  const rows = await db.tasks.filter((t) => t.day == null && !t.projectId && !t.deleted).toArray();
+  return rows.sort(byPosition);
+}
+
+// A page of lines: a day's, or Admin's when the day is null.
+export const listPage = (day: string | null): Promise<Task[]> => (day === null ? listAdmin() : listDay(day));
+
+// A free place at `position` among live lines: just before a line that already holds it.
+export function freePosition(live: Task[], position: string): string {
+  if (!live.some((t) => t.position === position)) return position;
+  const before = live.filter((t) => t.position < position).pop();
+  return positionBetween(before?.position ?? null, position);
+}
+
 // Read-then-write inside one rw transaction, so tasks added at the same moment
 // (fast typing, key repeat) queue up instead of claiming the same position.
 export function addTask(
-  day: string,
+  day: string | null,
   opts: { afterId?: string; text?: string; indent?: 0 | 1 } = {},
 ): Promise<Task> {
   return db.transaction('rw', db.tasks, async () => {
-    const rows = await listDay(day);
+    const rows = await listPage(day);
     const i = opts.afterId ? rows.findIndex((t) => t.id === opts.afterId) : -1;
     const prev = i >= 0 ? rows[i] : rows[rows.length - 1];
     const next = i >= 0 ? rows[i + 1] : undefined;
@@ -81,11 +97,9 @@ export function restoreTask(id: string): Promise<void> {
     const row = await db.tasks.get(id);
     if (!row) return;
     // A project step with no day sits only on its board: there is no page position to clash with.
-    if (row.day === null) return patch(id, { deleted: false });
-    const live = await listDay(row.day);
-    if (!live.some((t) => t.position === row.position)) return patch(id, { deleted: false });
-    const before = live.filter((t) => t.position < row.position).pop();
-    await patch(id, { deleted: false, position: positionBetween(before?.position ?? null, row.position) });
+    if (row.day === null && row.projectId) return patch(id, { deleted: false });
+    const live = await listPage(row.day);
+    await patch(id, { deleted: false, position: freePosition(live, row.position) });
   });
 }
 

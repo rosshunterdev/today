@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NotebookPage } from './NotebookPage';
 import { db } from '../store/db';
-import { addTask, listDay } from '../store/tasks';
+import { addTask, listAdmin, listDay } from '../store/tasks';
 import { mockPointerCoarse } from '../test/media';
 
 const DAY = '2026-10-02';
@@ -142,5 +142,34 @@ describe('NotebookPage for tomorrow', () => {
     render(<NotebookPage day={DAY} list="tomorrow" startFocus />);
     const writing = await screen.findByRole('textbox', { name: 'New tomorrow task' });
     await waitFor(() => expect(writing).toHaveFocus());
+  });
+});
+
+describe('NotebookPage as Admin', () => {
+  const jobs = () => screen.queryAllByRole('textbox', { name: 'Job' });
+
+  it('writes jobs with no day, under its own labels and prompt', async () => {
+    const user = userEvent.setup();
+    render(<NotebookPage day={null} list="admin" placeholder="anything to sort out?" />);
+    const writing = await screen.findByRole('textbox', { name: 'New job' });
+    expect(writing).toHaveAttribute('placeholder', 'anything to sort out?');
+    await user.click(writing);
+    await user.keyboard('renew rego{Enter}');
+    await waitFor(() => expect(jobs()).toHaveLength(1));
+    expect((await listAdmin()).map((t) => t.text)).toEqual(['renew rego']);
+    expect(await listDay(DAY)).toEqual([]);
+  });
+
+  it('hands crossing off and > to the caller, with no > on a heading', async () => {
+    await addTask(null, { text: 'renew rego' });
+    await addTask(null, { text: '# car' });
+    const onDone = vi.fn();
+    const onMoveToday = vi.fn();
+    render(<NotebookPage day={null} list="admin" onDone={onDone} onMoveToday={onMoveToday} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Cross off renew rego' }));
+    expect(onDone).toHaveBeenCalledWith(expect.objectContaining({ text: 'renew rego' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Move renew rego to today' }));
+    expect(onMoveToday).toHaveBeenCalledWith(expect.objectContaining({ text: 'renew rego' }), expect.any(HTMLButtonElement));
+    expect(screen.queryByRole('button', { name: 'Move car to today' })).not.toBeInTheDocument();
   });
 });

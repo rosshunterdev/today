@@ -107,7 +107,8 @@ body {
 
 .navlinks {
   display: flex;
-  gap: 1.75rem;
+  /* Four links, the cloud and the moon share a phone's width, so the gaps narrow with it. */
+  gap: min(1.75rem, 3.5vw);
   padding-left: 0.25rem;
   font: 400 1rem/1.25 var(--serif);
 }
@@ -161,6 +162,18 @@ body {
 .sync-button svg {
   width: 1.25rem;
   height: 1.25rem;
+}
+
+/* The narrowest phones: a little smaller type and switches, so the header stays on one line. */
+@media (max-width: 24rem) {
+  .navlinks {
+    font-size: 0.9375rem;
+  }
+
+  .theme-switch,
+  .sync-button {
+    width: 2.5rem;
+  }
 }
 
 .theme-switch:focus-visible,
@@ -1129,6 +1142,32 @@ body:has(.kbd-bar) .corner {
   color: var(--danger);
 }
 
+/* The Admin tray beside the bin: a line dropped on it waits in Admin. */
+.admin-tray {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 3.5rem;
+  padding: 0 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  font: inherit;
+  pointer-events: none;
+}
+
+.admin-tray[data-target='true'] {
+  outline: 2px dashed var(--clay);
+  outline-offset: 3px;
+}
+
+.admin-tray[data-over='true'] {
+  border-color: var(--clay);
+  background: var(--wash);
+  color: var(--ink);
+}
+
 /* The slip after a bin: an ink pill with the line's words and an undo. */
 .slip-region {
   position: fixed;
@@ -1214,6 +1253,25 @@ body:has(.kbd-bar) .slip-region {
   }
 
   body:has(.kbd-bar) .bin {
+    bottom: calc(env(safe-area-inset-bottom) + 9rem);
+  }
+
+  /* To the left of the centred bin, shown only while a line is lifted. */
+  .admin-tray {
+    position: fixed;
+    left: 50%;
+    bottom: calc(env(safe-area-inset-bottom) + 5.5rem);
+    z-index: 3;
+    translate: calc(-100% - 2.75rem) 0;
+    box-shadow: 0 2px 8px var(--shadow);
+    visibility: hidden;
+  }
+
+  .admin-tray[data-target='true'] {
+    visibility: visible;
+  }
+
+  body:has(.kbd-bar) .admin-tray {
     bottom: calc(env(safe-area-inset-bottom) + 9rem);
   }
 }
@@ -1324,6 +1382,29 @@ body:has(.kbd-bar) .slip-region {
     right: 1.5rem;
     bottom: 1.5rem;
     z-index: 2;
+  }
+
+  /* Admin is one scrolling panel with the bin inside it: held in its bottom-right corner while the jobs scroll. */
+  /* Left of the bin, in the same row, inside the room the more page keeps under its last line. */
+  .admin-tray {
+    position: absolute;
+    right: 5.75rem;
+    bottom: 1.5rem;
+    z-index: 2;
+  }
+
+  .admin {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .admin .bin {
+    position: sticky;
+    right: auto;
+    bottom: 0;
+    flex: none;
+    align-self: flex-end;
+    margin-top: auto;
   }
 }
 
@@ -1582,7 +1663,8 @@ body:has(.kbd-bar) .slip-region {
 
 /* Projects overview: one card per project, its next task under its name. */
 .projects h1,
-.board h1 {
+.board h1,
+.admin h1 {
   margin: 1.5rem 0 0;
   font: 400 1.75rem/1.2 var(--serif);
   color: var(--title);

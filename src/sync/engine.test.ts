@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { db } from '../store/db';
-import { addTask, listDay, updateText } from '../store/tasks';
+import { addTask, listAdmin, listDay, updateText } from '../store/tasks';
 import { countDirty } from '../store/syncState';
 import { toServer } from './rows';
 import { syncOnce } from './engine';
@@ -119,5 +119,14 @@ describe('syncOnce', () => {
     remote.seed('tasks', toServer('tasks', makeTask({ id: 's1', day: null, projectId: 'p1', stage: 'todo', stepPosition: 'a0' })));
     await syncOnce(remote);
     expect((await db.tasks.get('s1'))!.projectId).toBe('p1');
+  });
+
+  it('repairs Admin jobs two devices put on the same position', async () => {
+    const mine = await addTask(null, { text: 'mine' });
+    remote.seed('tasks', toServer('tasks', makeTask({ id: 'zzz-theirs', day: null, position: mine.position, text: 'theirs' })));
+    await syncOnce(remote);
+    const jobs = await listAdmin();
+    expect(jobs.map((j) => j.text).sort()).toEqual(['mine', 'theirs']);
+    expect(jobs[0].position).not.toBe(jobs[1].position);
   });
 });
