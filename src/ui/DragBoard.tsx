@@ -17,7 +17,8 @@ import { goalToTask, listWeek, moveGoal, taskToGoal } from '../store/goals';
 import { listOldPages, pageLineToGoal } from '../store/pages';
 import { collide, resolveDrop } from '../order/drop';
 import { useBin } from './useBin';
-import { taskToAdminEnd } from '../store/admin';
+import { taskToFieldEnd } from '../store/fieldLines';
+import { FIELD_ID } from '../board/defaults';
 
 // The sensors every page of lines uses: a short mouse move, a long press on touch, and the keyboard.
 export function useLineSensors() {
@@ -80,7 +81,7 @@ export function DragBoard({ day, tomorrow, week, children }: { day: string; tomo
       void bin({ from: drop.from, id: drop.id, text: String(active.data.current?.text ?? '') });
     } else if (drop.kind === 'admin') {
       // A project step is refused by the store (nothing written), so it snaps back to where it was.
-      void taskToAdminEnd(drop.id);
+      void taskToFieldEnd(drop.id, FIELD_ID.admin);
     } else if (drop.kind === 'reorder') {
       void (drop.list === 'week' ? moveGoal : moveOnPage)(drop.id, drop.prevId, drop.nextId);
     } else if (drop.kind === 'transfer') {

@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { LineSource } from '../order/drop';
 import { binGroup, restoreGroup } from '../store/tasks';
 import { deleteGoal, restoreGoal } from '../store/goals';
-import { fileAdminDone, unfileAdminDone, type FiledRow } from '../store/admin';
+import { fileFieldDone, unfileFieldDone, type FiledRow } from '../store/fieldLines';
 import { UndoSlip } from './UndoSlip';
 
 export interface BinnedLine {
@@ -13,7 +13,7 @@ export interface BinnedLine {
 
 export interface BinApi {
   bin: (line: BinnedLine) => Promise<void>;
-  // Admin: cross off a job and file it under today, with the same slip and undo.
+  // A field: cross off a line and file it under today, with the same slip and undo.
   fileDone: (id: string, today: string, text: string) => Promise<void>;
   undo: () => Promise<void>;
 }
@@ -48,7 +48,7 @@ export function BinProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const fileDone = useCallback(async (id: string, today: string, text: string) => {
-    const rows = await fileAdminDone(id, today);
+    const rows = await fileFieldDone(id, today);
     if (rows === null) return;
     setPaused(false);
     setLast({ kind: 'filed', text, rows });
@@ -59,7 +59,7 @@ export function BinProvider({ children }: { children: ReactNode }) {
     if (!slip) return;
     setLast(null);
     if (slip.kind === 'bin') await restore(slip.line, slip.ids);
-    else await unfileAdminDone(slip.rows);
+    else await unfileFieldDone(slip.rows);
   }, []);
 
   // Each new bin starts the count again.

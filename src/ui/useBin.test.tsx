@@ -4,11 +4,11 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { BinProvider, SLIP_MS, useBin, type BinApi, type BinnedLine } from './useBin';
 import { binGroup, restoreGroup } from '../store/tasks';
 import { deleteGoal, restoreGoal } from '../store/goals';
-import { fileAdminDone, unfileAdminDone } from '../store/admin';
+import { fileFieldDone, unfileFieldDone } from '../store/fieldLines';
 
 vi.mock('../store/tasks', () => ({ binGroup: vi.fn(async (id: string) => [id]), restoreGroup: vi.fn(async () => {}) }));
 vi.mock('../store/goals', () => ({ deleteGoal: vi.fn(async () => {}), restoreGoal: vi.fn(async () => {}) }));
-vi.mock('../store/admin', () => ({ fileAdminDone: vi.fn(async () => [{ id: 'j1', position: 'a5', indent: 0, reopen: true }]), unfileAdminDone: vi.fn(async () => {}) }));
+vi.mock('../store/fieldLines', () => ({ fileFieldDone: vi.fn(async () => [{ id: 'j1', fieldId: 'admin', position: 'a5', indent: 0, reopen: true }]), unfileFieldDone: vi.fn(async () => {}) }));
 
 let api: BinApi;
 function Grab() {
@@ -154,26 +154,26 @@ describe('filing a done job', () => {
 
   it('files it and offers an undo that puts it back in Admin', async () => {
     await file();
-    expect(fileAdminDone).toHaveBeenCalledWith('j1', '2026-12-03');
+    expect(fileFieldDone).toHaveBeenCalledWith('j1', '2026-12-03');
     expect(screen.getByRole('status')).toHaveTextContent('done “renew rego”');
     await act(async () => {
       fireEvent.click(undoButton()!);
     });
-    expect(unfileAdminDone).toHaveBeenCalledWith([{ id: 'j1', position: 'a5', indent: 0, reopen: true }]);
+    expect(unfileFieldDone).toHaveBeenCalledWith([{ id: 'j1', fieldId: 'admin', position: 'a5', indent: 0, reopen: true }]);
     expect(restoreGroup).not.toHaveBeenCalled();
   });
 
   it('names how many details were filed with a job', async () => {
-    vi.mocked(fileAdminDone).mockResolvedValueOnce([
-      { id: 'j1', position: 'a5', indent: 0, reopen: true },
-      { id: 'd1', position: 'a6', indent: 1, reopen: true },
+    vi.mocked(fileFieldDone).mockResolvedValueOnce([
+      { id: 'j1', fieldId: 'admin', position: 'a5', indent: 0, reopen: true },
+      { id: 'd1', fieldId: 'admin', position: 'a6', indent: 1, reopen: true },
     ]);
     await file();
     expect(screen.getByRole('status')).toHaveTextContent('done “renew rego” + 1');
   });
 
   it('shows no slip when the store refused to file', async () => {
-    vi.mocked(fileAdminDone).mockResolvedValueOnce(null);
+    vi.mocked(fileFieldDone).mockResolvedValueOnce(null);
     await file();
     expect(undoButton()).toBeNull();
   });
