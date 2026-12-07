@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { db } from './db';
 import { listOldPages } from './pages';
 import { makeTask } from '../test/factories';
-import { listAdmin, listDay, listBetween, addTask, updateText, setIndent, setMark, setDone, setNotes, deleteTask, moveTask, restoreTask, taskToDay } from './tasks';
+import { listAdmin, listDay, listBetween, addTask, updateText, setIndent, setMark, setDone, setNotes, deleteTask, moveTask, moveOnPage, restoreTask, taskToDay } from './tasks';
 
 const DAY = '2026-10-02';
 const texts = async () => (await listDay(DAY)).map((t) => t.text);
@@ -230,5 +230,54 @@ describe('groups: crossing off', () => {
     await updateText('a2', 'say open to remote');
     await setDone('A', false);
     expect((await done('a2')).done).toBe(false);
+  });
+});
+
+describe('groups: moving within a page', () => {
+  const ids = async () => (await listDay(DAY)).map((t) => `${t.id}${t.indent ? '>' : ''}`);
+  beforeEach(async () => {
+    await db.tasks.bulkAdd([
+      makeTask({ id: 'A', day: DAY, position: 'a0' }),
+      makeTask({ id: 'a1', day: DAY, position: 'a1', indent: 1 }),
+      makeTask({ id: 'a2', day: DAY, position: 'a2', indent: 1, done: true, doneAt: '2026-10-02T01:00:00.000Z' }),
+      makeTask({ id: 'B', day: DAY, position: 'a3' }),
+      makeTask({ id: 'b1', day: DAY, position: 'a4', indent: 1 }),
+      makeTask({ id: 'C', day: DAY, position: 'a5' }),
+    ]);
+  });
+
+  it('moves a main line with all its details, crossed-off ones too', async () => {
+    await moveOnPage('A', 'B', 'b1'); // dnd-kit's neighbours for A dropped on B
+    expect(await ids()).toEqual(['B', 'b1>', 'A', 'a1>', 'a2>', 'C']);
+    expect((await db.tasks.get('a2'))!.done).toBe(true);
+  });
+
+  it('does nothing when a group is dropped inside itself', async () => {
+    await moveOnPage('A', 'a1', 'a2');
+    expect(await ids()).toEqual(['A', 'a1>', 'a2>', 'B', 'b1>', 'C']);
+  });
+
+  it('puts a lone line dropped among details after that group', async () => {
+    await moveOnPage('C', 'B', 'b1');
+    expect(await ids()).toEqual(['A', 'a1>', 'a2>', 'B', 'b1>', 'C']);
+    await moveOnPage('C', 'A', 'a1');
+    expect(await ids()).toEqual(['A', 'a1>', 'a2>', 'C', 'B', 'b1>']);
+  });
+
+  it('a detail joins a group beside its details, and stands alone elsewhere', async () => {
+    await moveOnPage('a1', 'B', 'b1');
+    expect(await ids()).toEqual(['A', 'a2>', 'B', 'a1>', 'b1>', 'C']);
+    await moveOnPage('a1', 'C', null);
+    expect(await ids()).toEqual(['A', 'a2>', 'B', 'b1>', 'C', 'a1']);
+  });
+
+  it('falls back to the next neighbour when the previous one has gone', async () => {
+    await moveOnPage('C', 'gone', 'A');
+    expect(await ids()).toEqual(['C', 'A', 'a1>', 'a2>', 'B', 'b1>']);
+  });
+
+  it('sets updatedAt on every moved row', async () => {
+    await moveOnPage('A', 'B', 'b1');
+    for (const id of ['A', 'a1', 'a2']) expect((await db.tasks.get(id))!.updatedAt > '2026-10-01T00:00:00.000Z').toBe(true);
   });
 });

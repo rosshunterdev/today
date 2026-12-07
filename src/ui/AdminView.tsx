@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { DndContext, type DragEndEvent, type DragStartEvent } from '@dnd-kit/core';
-import { listAdmin, moveTask } from '../store/tasks';
+import { listAdmin, moveOnPage } from '../store/tasks';
 import { pageLineToTodayEnd } from '../store/pages';
 import { BIN_ID, collide } from '../order/drop';
 import { neighboursAfterMove } from '../order/reorder';
@@ -30,7 +30,7 @@ export function AdminView({ today }: { today: string }) {
       void bin({ from: 'admin', id, text: String(active.data.current?.text ?? '') });
     } else if (overId !== id && ids.includes(overId)) {
       const { prevId, nextId } = neighboursAfterMove(ids, id, overId);
-      void moveTask(id, prevId, nextId);
+      void moveOnPage(id, prevId, nextId);
     }
   }
 

@@ -12,7 +12,7 @@ import {
   type DragStartEvent,
 } from '@dnd-kit/core';
 import { sortableKeyboardCoordinates } from '@dnd-kit/sortable';
-import { listDay, moveTask, taskToDay } from '../store/tasks';
+import { listDay, moveOnPage, taskToDay } from '../store/tasks';
 import { goalToTask, listWeek, moveGoal, taskToGoal } from '../store/goals';
 import { listOldPages, pageLineToGoal } from '../store/pages';
 import { collide, resolveDrop } from '../order/drop';
@@ -64,7 +64,7 @@ export function DragBoard({ day, tomorrow, week, children }: { day: string; tomo
       // A project step is refused by the store (nothing written), so it snaps back to where it was.
       void taskToAdminEnd(drop.id);
     } else if (drop.kind === 'reorder') {
-      void (drop.list === 'week' ? moveGoal : moveTask)(drop.id, drop.prevId, drop.nextId);
+      void (drop.list === 'week' ? moveGoal : moveOnPage)(drop.id, drop.prevId, drop.nextId);
     } else if (drop.kind === 'transfer') {
       const { from, to, id, prevId, nextId } = drop;
       if (to === 'week') {

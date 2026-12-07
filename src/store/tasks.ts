@@ -1,7 +1,7 @@
 import { db } from './db';
 import type { Mark, Task } from '../model';
-import { byPosition, positionBetween } from '../order/position';
-import { detailsOf } from '../order/groups';
+import { byPosition, positionBetween, positionsBetween } from '../order/position';
+import { detailsOf, groupOf, indexFor, kindOf, landing, roleOf } from '../order/groups';
 
 export const nowIso = () => new Date().toISOString();
 
@@ -127,6 +127,32 @@ export function moveTask(id: string, prevId: string | null, nextId: string | nul
     const prev = prevId ? await db.tasks.get(prevId) : undefined;
     const next = nextId ? await db.tasks.get(nextId) : undefined;
     await patch(id, { position: positionBetween(prev?.position ?? null, next?.position ?? null) });
+  });
+}
+
+// A drag within one page (D-047). A main line takes its details along; a block never lands among another
+// group's details; a lone indented line stays indented only beside a group's details. Dropped inside its own
+// group, nothing moves.
+export function moveOnPage(id: string, prevId: string | null, nextId: string | null): Promise<void> {
+  return db.transaction('rw', db.tasks, async () => {
+    const row = await db.tasks.get(id);
+    if (!row || row.deleted) return;
+    const page = await listPage(row.day);
+    const moving = groupOf(page, id);
+    if (moving.length === 0) return;
+    const ids = new Set(moving.map((t) => t.id));
+    if ((prevId && ids.has(prevId)) || (nextId && ids.has(nextId))) return;
+    const rest = page.filter((t) => !ids.has(t.id));
+    const land = landing(rest, indexFor(rest, prevId, nextId), kindOf(roleOf(page, id)!, moving.length));
+    const positions = positionsBetween(rest[land.index - 1]?.position ?? null, rest[land.index]?.position ?? null, moving.length);
+    const now = nowIso();
+    for (const [i, t] of moving.entries()) {
+      await db.tasks.update(t.id, {
+        position: positions[i],
+        ...(i === 0 && land.indent !== null ? { indent: land.indent } : {}),
+        updatedAt: now,
+      });
+    }
   });
 }
 
