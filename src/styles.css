@@ -1400,9 +1400,15 @@ body:has(.kbd-bar) .slip-region {
     flex: 1;
     display: flex;
     justify-content: center;
+    gap: 1.125rem;
     width: min(calc(100% - 7rem), 68rem);
     min-height: 0;
     margin: 1.125rem auto 1.75rem;
+  }
+
+  /* Today's book has the divider in the gap instead (only it carries data-folded). */
+  .book[data-folded] {
+    gap: 0;
   }
 
   /* Each panel scrolls on its own. */
@@ -1423,9 +1429,13 @@ body:has(.kbd-bar) .slip-region {
   }
 
   .more-page {
+    padding-bottom: 6rem; /* room under the last line for the bin */
+  }
+
+  /* Only Today's book shares by the divider; the Calendar's day panel keeps its own width. */
+  .book[data-folded] > .more-page {
     flex-grow: var(--week-share, 0.4348);
     min-width: 16rem;
-    padding-bottom: 6rem; /* room under the last line for the bin */
   }
 
   /* The divider fills the gap between the pages: a short grip that darkens under the pointer and while held. */
