@@ -312,6 +312,49 @@ body {
   font-weight: 500;
 }
 
+/* The divider between the pages and the folded week: wide screens only (see the min-width: 64rem block). */
+.split-handle {
+  display: none;
+}
+
+.week-strip {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  padding: 1.75rem 0 0;
+  border: 0;
+  border-radius: 13px;
+  background: none;
+  color: var(--secondary);
+  font: 400 1.375rem/1 var(--serif);
+  cursor: pointer;
+}
+
+.week-strip span {
+  writing-mode: vertical-rl;
+}
+
+.week-strip:hover {
+  color: var(--ink);
+}
+
+.week-strip:focus-visible {
+  outline: 2px solid var(--clay);
+  outline-offset: -4px;
+}
+
+/* While a line is lifted the strip shows it will take it, like the corners. */
+.week-strip[data-target='true'] {
+  outline: 2px dashed var(--clay);
+  outline-offset: -6px;
+}
+
+.week-strip[data-over='true'] {
+  background: var(--wash);
+  color: var(--ink);
+}
+
 /* A page: one panel of the app. Phones show one at a time, under the header. */
 .page {
   position: relative;
@@ -1357,7 +1400,6 @@ body:has(.kbd-bar) .slip-region {
     flex: 1;
     display: flex;
     justify-content: center;
-    gap: 1.125rem;
     width: min(calc(100% - 7rem), 68rem);
     min-height: 0;
     margin: 1.125rem auto 1.75rem;
@@ -1373,13 +1415,81 @@ body:has(.kbd-bar) .slip-region {
     border-radius: 14px;
   }
 
+  /* The pages share the width as the divider leaves it (--week-share, set on the book), each staying readable. */
   .today-page {
-    flex-grow: 1.3;
+    flex-grow: calc(1 - var(--week-share, 0.4348));
+    min-width: 24rem;
     padding-bottom: 1.25rem;
   }
 
   .more-page {
+    flex-grow: var(--week-share, 0.4348);
+    min-width: 16rem;
     padding-bottom: 6rem; /* room under the last line for the bin */
+  }
+
+  /* The divider fills the gap between the pages: a short grip that darkens under the pointer and while held. */
+  .split-handle {
+    position: relative;
+    display: block;
+    flex: 0 0 1.125rem;
+    cursor: col-resize;
+    touch-action: none;
+    outline: none;
+  }
+
+  .split-handle::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 3px;
+    height: 2.75rem;
+    border-radius: 999px;
+    background: var(--line);
+    translate: -50% -50%;
+    transition:
+      background-color 150ms ease,
+      height 150ms ease;
+  }
+
+  .split-handle:hover::before,
+  .split-handle:active::before,
+  .split-handle:focus-visible::before {
+    height: 4rem;
+    background: var(--clay);
+  }
+
+  .split-handle:focus-visible::before {
+    outline: 2px solid var(--clay);
+    outline-offset: 3px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .split-handle::before {
+      transition: none;
+    }
+  }
+
+  /* Folded, the week is a strip with its name running down it, and the bin and Admin tray stand in its foot. */
+  .book[data-folded='true'] .more-page {
+    flex: 0 0 4.5rem;
+    min-width: 0;
+    padding: 0;
+    overflow: hidden;
+  }
+
+  .book[data-folded='true'] .bin {
+    right: 0.5rem;
+  }
+
+  .book[data-folded='true'] .admin-tray {
+    right: 0.5rem;
+    bottom: 5.5rem;
+    width: 3.5rem;
+    height: auto;
+    padding: 1.25rem 0;
+    writing-mode: vertical-rl;
   }
 
   .corner {
