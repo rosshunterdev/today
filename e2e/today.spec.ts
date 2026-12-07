@@ -148,3 +148,20 @@ test('a long line wraps onto more rows, shows every word, and is struck on every
   await expect(line.locator('.strike')).toHaveCount(Math.round(height / row));
   await page.screenshot({ path: `e2e/screenshots/${testInfo.project.name}-long-line.png`, animations: 'disabled' });
 });
+
+test('a long line wraps while it is still being typed on the writing line', async ({ page }) => {
+  await page.goto('/');
+  const ghost = page.getByRole('textbox', { name: 'New task', exact: true });
+  await ghost.click();
+  await page.keyboard.type('eg we need to develop a template for GPs and it wants to have certain AI tools built in for the whole practice team');
+  const { row, height, hidden } = await ghost.evaluate((el) => ({
+    row: 2.5 * parseFloat(getComputedStyle(document.documentElement).fontSize),
+    height: el.getBoundingClientRect().height,
+    hidden: el.scrollHeight - el.clientHeight,
+  }));
+  expect(height).toBeGreaterThanOrEqual(2 * row - 1);
+  expect(hidden).toBeLessThanOrEqual(1);
+  // Written, the writing line is one row again.
+  await page.keyboard.press('Enter');
+  expect((await ghost.boundingBox())!.height).toBeCloseTo(row, 0);
+});

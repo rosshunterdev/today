@@ -8,6 +8,7 @@ import { MARK_GLYPH } from '../marks';
 import { hasNotes } from '../day/leftovers';
 import { headingLabel } from '../heading';
 import { DragDotsIcon, PencilIcon, TickIcon } from './icons';
+import { fitHeight } from './fitHeight';
 
 // One row of a line's words as laid out: its middle (px from the top of the words; null when unmeasured) and its width.
 interface Row {
@@ -135,11 +136,7 @@ export function TaskLine(props: TaskLineProps) {
   // Measured again whenever the line's width changes (window, divider, indent).
   useLayoutEffect(() => {
     function fit() {
-      const el = inputRef.current;
-      if (el) {
-        el.style.height = '0';
-        el.style.height = `${el.scrollHeight}px`;
-      }
+      if (inputRef.current) fitHeight(inputRef.current);
       setRows(measureRows(measureRef.current, measureTextRef.current));
     }
     fit();
