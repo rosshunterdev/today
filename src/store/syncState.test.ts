@@ -16,6 +16,7 @@ import {
   wipeLocal,
 } from './syncState';
 import { addTask } from './tasks';
+import { EPOCH } from '../board/defaults';
 import { makeGoal, makeProject, makeTask } from '../test/factories';
 
 const T1 = '2026-10-25T01:00:00.000Z';
@@ -137,11 +138,31 @@ describe('repairFields', () => {
     expect(await db.fields.get('lost')).toMatchObject({ id: 'lost', kind: 'lines', title: '', deleted: false });
   });
 
+  // Epoch, so a real row for the same field, from any device, always beats the stand-in.
+  it('makes stand-in fields older than any real row, and dirty so they still go up', async () => {
+    await db.tasks.bulkAdd([makeTask({ id: 'old', day: null }), makeTask({ id: 'x', day: null, fieldId: 'lost' })]);
+    await repairFields();
+    expect(await db.fields.get('admin')).toMatchObject({ updatedAt: EPOCH, dirty: 1 });
+    expect(await db.fields.get('lost')).toMatchObject({ updatedAt: EPOCH, dirty: 1 });
+  });
+
   it('bins a line whose field was deleted on another device', async () => {
     await db.fields.add({ id: 'gone', title: 'Gone', kind: 'lines', layout: { x: 7, y: 8, w: 5, h: 8 }, createdAt: T, updatedAt: T, deleted: true });
     await db.tasks.add(makeTask({ id: 'late', day: null, fieldId: 'gone' }));
     await repairFields();
-    expect((await db.tasks.get('late'))!.deleted).toBe(true);
+    const line = (await db.tasks.get('late'))!;
+    expect(line).toMatchObject({ deleted: true, dirty: 1 });
+    expect(line.updatedAt > T).toBe(true);
+  });
+
+  // A restore stamps the field and its lines together; the field row may not have arrived yet.
+  it('leaves a line alone when it was written at or after its field was deleted', async () => {
+    await db.fields.add({ id: 'gone', title: 'Gone', kind: 'lines', layout: { x: 7, y: 8, w: 5, h: 8 }, createdAt: T, updatedAt: T, deleted: true });
+    const AFTER = '2026-12-07T00:00:01.000Z';
+    await db.tasks.bulkAdd([makeTask({ id: 'same', day: null, fieldId: 'gone', updatedAt: T }), makeTask({ id: 'after', day: null, fieldId: 'gone', updatedAt: AFTER })]);
+    await repairFields();
+    expect(await db.tasks.get('same')).toMatchObject({ deleted: false, updatedAt: T });
+    expect(await db.tasks.get('after')).toMatchObject({ deleted: false, updatedAt: AFTER });
   });
 
   it('leaves project steps, dated lines and lines in live fields alone', async () => {

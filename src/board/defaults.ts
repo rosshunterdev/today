@@ -13,6 +13,10 @@ export const DEFAULT_LAYOUT: Record<CoreFieldId, Layout> = {
 const TITLE: Record<CoreFieldId, string> = { today: 'Today', week: 'This week', admin: 'Admin' };
 const KIND: Record<CoreFieldId, FieldKind> = { today: 'today', week: 'week', admin: 'lines' };
 
+// The time for a field a device makes up (a seed, or a stand-in for a field that hasn't arrived). Older than any real
+// write, so a real row from any device always replaces it, here and on the server.
+export const EPOCH = new Date(0).toISOString();
+
 export function coreField(id: CoreFieldId, now: string): Field {
   return { id, title: TITLE[id], kind: KIND[id], layout: { ...DEFAULT_LAYOUT[id] }, createdAt: now, updatedAt: now, deleted: false };
 }

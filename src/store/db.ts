@@ -1,6 +1,6 @@
 import Dexie, { type EntityTable, type Table } from 'dexie';
 import type { Task, DayRecord, Goal, WeekRecord, Project, Field } from '../model';
-import { coreField } from '../board/defaults';
+import { coreField, EPOCH } from '../board/defaults';
 import { pageLines } from '../day/pages';
 
 // Sync bookkeeping on every row: dirty (0/1, indexable) while updatedAt differs from syncedAt,
@@ -115,11 +115,13 @@ db.version(6)
   .upgrade(async (tx) => {
     const now = new Date().toISOString();
     const dirty = (f: Field) => ({ ...f, dirty: 1 as const, syncedAt: null });
-    await tx.table('fields').bulkPut([dirty(coreField('today', now)), dirty(coreField('week', now))]);
+    // Seeds carry the epoch, not now: every device makes the same rows, and one that seeds last must not overwrite
+    // an edit (a renamed Admin) that another device already pushed. They stay dirty, so they go up if the server has none.
+    await tx.table('fields').bulkPut([dirty(coreField('today', EPOCH)), dirty(coreField('week', EPOCH))]);
     const tasks = tx.table('tasks');
     const isLoose = (t: Task) => t.day == null && !t.projectId && !t.fieldId;
     if ((await tasks.filter(isLoose).count()) > 0) {
-      await tx.table('fields').put(dirty(coreField('admin', now)));
+      await tx.table('fields').put(dirty(coreField('admin', EPOCH)));
       await tasks.filter(isLoose).modify({ fieldId: 'admin', updatedAt: now, dirty: 1 });
     }
     await tx.table('meta').delete('pulled:tasks'); // watermarkKey('tasks') in syncState.ts
@@ -128,8 +130,7 @@ db.version(6)
 // A new database starts with Today and This week (an upgraded one gets them above). Dexie waits only for a promise
 // that populate returns, so the bulkAdd is returned.
 db.on('populate', (tx) => {
-  const now = new Date().toISOString();
-  return tx.table('fields').bulkAdd([coreField('today', now), coreField('week', now)].map((f) => ({ ...f, dirty: 1, syncedAt: null })));
+  return tx.table('fields').bulkAdd([coreField('today', EPOCH), coreField('week', EPOCH)].map((f) => ({ ...f, dirty: 1, syncedAt: null })));
 });
 
 // Every store write already sets updatedAt, so dirtiness follows from it here and no store function changes.

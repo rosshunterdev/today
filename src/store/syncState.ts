@@ -3,7 +3,7 @@ import { db, type SyncFields } from './db';
 import { KEY, type LocalRow, type TableName } from '../sync/rows';
 import { positionRepairs } from '../order/repair';
 import { listField, nowIso } from './tasks';
-import { coreField, FIELD_ID } from '../board/defaults';
+import { coreField, EPOCH, FIELD_ID } from '../board/defaults';
 
 export type { TableName } from '../sync/rows';
 
@@ -69,7 +69,10 @@ export function repairPositions(days: string[], weeks: string[], fields: string[
 // Keeps every undated line in a live field after a pull (D-049):
 // - a line from an older app version (no day, no project, no field) joins Admin;
 // - a line whose field never arrived gets that field back (Admin, or an untitled field);
-// - a line whose field was deleted is binned, as deleting the field would have done.
+// - a line last written before its field was deleted is binned, as deleting the field would have done.
+// A stand-in field is stamped with the epoch, not now: it is dirty so it still goes up if the server has no row, but a
+// real row (the field's own device may be a pull behind) always wins over it. A line written at or after the field's
+// deletion is left alone, since it is most likely a restore whose field row hasn't arrived yet.
 // Returns the fields whose lists changed, for position repair.
 export function repairFields(): Promise<string[]> {
   return db.transaction('rw', db.tasks, db.fields, async () => {
@@ -85,9 +88,9 @@ export function repairFields(): Promise<string[]> {
       }
       const field = await db.fields.get(fieldId);
       if (!field) {
-        await db.fields.put(fieldId === FIELD_ID.admin ? coreField('admin', now) : { ...coreField('admin', now), id: fieldId, title: '' });
+        await db.fields.put(fieldId === FIELD_ID.admin ? coreField('admin', EPOCH) : { ...coreField('admin', EPOCH), id: fieldId, title: '' });
         touched.add(fieldId);
-      } else if (field.deleted) {
+      } else if (field.deleted && t.updatedAt < field.updatedAt) {
         await db.tasks.update(t.id, { deleted: true, updatedAt: now });
       }
     }

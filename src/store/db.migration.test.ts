@@ -129,9 +129,11 @@ describe('schema v6 upgrade', () => {
     ]);
     const { db } = await import('./db');
     expect(db.verno).toBe(6);
-    expect(await db.fields.get('today')).toMatchObject({ kind: 'today', title: 'Today', layout: { x: 0, y: 0, w: 7, h: 16 }, deleted: false, dirty: 1 });
-    expect(await db.fields.get('week')).toMatchObject({ kind: 'week', title: 'This week', layout: { x: 7, y: 0, w: 5, h: 8 }, dirty: 1 });
-    expect(await db.fields.get('admin')).toMatchObject({ kind: 'lines', title: 'Admin', layout: { x: 7, y: 8, w: 5, h: 8 }, dirty: 1 });
+    // Seeds carry epoch, so a real edit made on another device (a renamed Admin) is never overwritten by a default.
+    const EPOCH = '1970-01-01T00:00:00.000Z';
+    expect(await db.fields.get('today')).toMatchObject({ kind: 'today', title: 'Today', layout: { x: 0, y: 0, w: 7, h: 16 }, deleted: false, dirty: 1, updatedAt: EPOCH });
+    expect(await db.fields.get('week')).toMatchObject({ kind: 'week', title: 'This week', layout: { x: 7, y: 0, w: 5, h: 8 }, dirty: 1, updatedAt: EPOCH });
+    expect(await db.fields.get('admin')).toMatchObject({ kind: 'lines', title: 'Admin', layout: { x: 7, y: 8, w: 5, h: 8 }, dirty: 1, updatedAt: EPOCH });
     const job = await db.tasks.get('job');
     expect(job).toMatchObject({ fieldId: 'admin', dirty: 1 });
     expect(job!.updatedAt > OLD).toBe(true);
@@ -149,10 +151,12 @@ describe('schema v6 upgrade', () => {
     db.close();
   });
 
-  it('starts a new database with Today and This week', async () => {
+  it('starts a new database with Today and This week, as epoch seeds that still go up', async () => {
     const { db } = await import('./db');
     await db.open();
-    expect((await db.fields.toArray()).map((f) => f.id).sort()).toEqual(['today', 'week']);
+    const fields = await db.fields.toArray();
+    expect(fields.map((f) => f.id).sort()).toEqual(['today', 'week']);
+    expect(fields.every((f) => f.updatedAt === '1970-01-01T00:00:00.000Z' && f.dirty === 1)).toBe(true);
     db.close();
   });
 });

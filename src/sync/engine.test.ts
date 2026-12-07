@@ -136,4 +136,17 @@ describe('syncOnce', () => {
     expect((await listField('admin')).map((t) => t.text)).toEqual(['from my old phone']);
     expect(remote.rows.fields.get('admin')).toMatchObject({ title: 'Admin', kind: 'lines' });
   });
+
+  // Device A's new field and its line can land between B's fields pull and B's tasks pull.
+  it('a real field row pulled after a stand-in replaces it, title and layout kept', async () => {
+    remote.seed('tasks', toServer('tasks', makeTask({ id: 'l1', day: null, fieldId: 'support' })));
+    await syncOnce(remote);
+    expect(remote.rows.fields.get('support')).toMatchObject({ title: '', updated_at: '1970-01-01T00:00:00.000Z' });
+
+    const real = { id: 'support', title: 'Support work', kind: 'lines', layout: { x: 1, y: 2, w: 3, h: 4 }, createdAt: '2026-12-07T00:00:00.000Z', updatedAt: '2026-12-07T00:00:00.000Z', deleted: false };
+    remote.seed('fields', toServer('fields', real));
+    await syncOnce(remote);
+    expect(await db.fields.get('support')).toMatchObject({ title: 'Support work', layout: real.layout, dirty: 0 });
+    expect(remote.rows.fields.get('support')).toMatchObject({ title: 'Support work' });
+  });
 });
