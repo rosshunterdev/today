@@ -163,7 +163,7 @@ describe('taskToDay', () => {
 
   it('moves a line to another day between neighbours, open, keeping indent, mark and note, and soft-deletes the original', async () => {
     const a = await addTask(TOMORROW, { text: 'a' });
-    const b = await addTask(TOMORROW, { text: 'b' });
+    const b = await addTask(TOMORROW, { text: 'b', indent: 1 }); // a detail of a, so an indented line landing beside it stays indented (D-047)
     const line = await addTask(TODAY, { text: 'reply to Sam', indent: 1 });
     await setMark(line.id, 'bang');
     await setNotes(line.id, 'about the PR');
@@ -279,5 +279,55 @@ describe('groups: moving within a page', () => {
   it('sets updatedAt on every moved row', async () => {
     await moveOnPage('A', 'B', 'b1');
     for (const id of ['A', 'a1', 'a2']) expect((await db.tasks.get(id))!.updatedAt > '2026-10-01T00:00:00.000Z').toBe(true);
+  });
+});
+
+describe('groups: moving to another page', () => {
+  const TOMORROW = '2026-10-03';
+  const page = async (day: string) => (await listDay(day)).map((t) => `${t.text}${t.indent ? '>' : ''}`);
+  beforeEach(async () => {
+    await db.tasks.bulkAdd([
+      makeTask({ id: 'A', day: DAY, position: 'a0', text: 'A' }),
+      makeTask({ id: 'a1', day: DAY, position: 'a1', indent: 1, text: 'a1' }),
+      makeTask({ id: 'a2', day: DAY, position: 'a2', indent: 1, text: 'a2', done: true, doneAt: '2026-10-02T01:00:00.000Z' }),
+      makeTask({ id: 'B', day: DAY, position: 'a3', text: 'B' }),
+    ]);
+  });
+
+  it('takes a main line and its open details into an empty day, in order; crossed-off details stay', async () => {
+    const first = await taskToDay('A', TOMORROW, null, null);
+    expect(first!.text).toBe('A');
+    expect(await page(TOMORROW)).toEqual(['A', 'a1>']);
+    expect(await page(DAY)).toEqual(['a2>', 'B']);
+    const moved = await listDay(TOMORROW);
+    expect(moved[0].position < moved[1].position).toBe(true);
+  });
+
+  it('a lone detail sent to the end of a page arrives as an ordinary line', async () => {
+    await db.tasks.bulkAdd([
+      makeTask({ id: 'T', day: TOMORROW, position: 'a0', text: 'T' }),
+      makeTask({ id: 't1', day: TOMORROW, position: 'a1', indent: 1, text: 't1' }),
+    ]);
+    await taskToDay('a1', TOMORROW, 't1', null, { end: true });
+    expect(await page(TOMORROW)).toEqual(['T', 't1>', 'a1']);
+  });
+
+  it("a lone detail dropped beside a group's details joins it", async () => {
+    await db.tasks.bulkAdd([
+      makeTask({ id: 'T', day: TOMORROW, position: 'a0', text: 'T' }),
+      makeTask({ id: 't1', day: TOMORROW, position: 'a1', indent: 1, text: 't1' }),
+    ]);
+    await taskToDay('a1', TOMORROW, 't1', null);
+    expect(await page(TOMORROW)).toEqual(['T', 't1>', 'a1>']);
+  });
+
+  it('a group dropped among details lands after that group', async () => {
+    await db.tasks.bulkAdd([
+      makeTask({ id: 'T', day: TOMORROW, position: 'a0', text: 'T' }),
+      makeTask({ id: 't1', day: TOMORROW, position: 'a1', indent: 1, text: 't1' }),
+      makeTask({ id: 'U', day: TOMORROW, position: 'a2', text: 'U' }),
+    ]);
+    await taskToDay('A', TOMORROW, 'T', 't1');
+    expect(await page(TOMORROW)).toEqual(['T', 't1>', 'A', 'a1>', 'U']);
   });
 });

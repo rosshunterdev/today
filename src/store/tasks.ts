@@ -156,32 +156,69 @@ export function moveOnPage(id: string, prevId: string | null, nextId: string | n
   });
 }
 
-// A line moved to another day: a new row there plus a soft delete here, in one transaction (the same shape as taskToGoal).
-// A moved line always arrives open, keeping its text, indent, mark and note. A crossed-off project step
-// reopens at the top of To Do, as uncrossing it would: it never pushes out the current Doing card.
-export function taskToDay(id: string, day: string, prevId: string | null, nextId: string | null): Promise<Task | null> {
-  return db.transaction('rw', db.tasks, async () => {
-    const line = await db.tasks.get(id);
-    if (!line || line.deleted) return null;
-    const prev = prevId ? await db.tasks.get(prevId) : undefined;
-    const next = nextId ? await db.tasks.get(nextId) : undefined;
-    const now = nowIso();
-    const reopened = line.projectId && line.done ? { stage: 'todo' as const, stepPosition: await topOfTodo(line.projectId, id) } : {};
+// The rows a move to another page takes (D-047): a main line with its open details, or the line alone.
+// Crossed-off details stay where they are, a record of that day.
+export async function movingLines(line: Task): Promise<{ rows: Task[]; kind: 'block' | 'detail' }> {
+  const page = await listPage(line.day);
+  const group = groupOf(page, line.id);
+  if (group.length === 0) return { rows: [line], kind: (line.indent ?? 0) === 0 ? 'block' : 'detail' };
+  return { rows: [group[0], ...group.slice(1).filter((d) => !d.done)], kind: kindOf(roleOf(page, line.id)!, group.length) };
+}
+
+// Where moving rows land on a page: one position each, in order, and the indent the first row ends with.
+export async function placeOn(
+  day: string | null,
+  rows: Task[],
+  kind: 'block' | 'detail',
+  prevId: string | null,
+  nextId: string | null,
+  end: boolean,
+): Promise<{ positions: string[]; indent: 0 | 1 | null }> {
+  const ids = new Set(rows.map((t) => t.id));
+  const target = (await listPage(day)).filter((t) => !ids.has(t.id));
+  const land = landing(target, indexFor(target, prevId, nextId), kind, end);
+  return {
+    positions: positionsBetween(target[land.index - 1]?.position ?? null, target[land.index]?.position ?? null, rows.length),
+    indent: land.indent,
+  };
+}
+
+// New rows on the target page plus soft deletes of the old ones (the same shape as taskToGoal). Moved lines arrive
+// open, keeping text, indent, mark and note. A crossed-off project step reopens at the top of To Do, as uncrossing
+// it would: it never pushes out the current Doing card.
+export async function writeMoved(rows: Task[], day: string | null, place: { positions: string[]; indent: 0 | 1 | null }): Promise<Task | null> {
+  const now = nowIso();
+  let first: Task | null = null;
+  for (const [i, row] of rows.entries()) {
+    const reopened = row.projectId && row.done ? { stage: 'todo' as const, stepPosition: await topOfTodo(row.projectId, row.id) } : {};
     const task: Task = {
-      ...line,
+      ...row,
       ...reopened,
       id: crypto.randomUUID(),
       day,
-      notes: line.notes ?? '',
+      notes: row.notes ?? '',
       done: false,
       doneAt: null,
-      position: positionBetween(prev?.position ?? null, next?.position ?? null),
+      position: place.positions[i],
+      indent: i === 0 && place.indent !== null ? place.indent : row.indent,
       createdAt: now,
       updatedAt: now,
       deleted: false,
     };
     await db.tasks.add(task);
-    await db.tasks.update(id, { deleted: true, updatedAt: now });
-    return task;
+    await db.tasks.update(row.id, { deleted: true, updatedAt: now });
+    first ??= task;
+  }
+  return first;
+}
+
+// A line moved to another day, with its group (D-047), in one transaction. `end`: sent to the end of the page
+// (a drop on a list or corner, or >), where a lone detail stands alone. Returns the first new row.
+export function taskToDay(id: string, day: string, prevId: string | null, nextId: string | null, opts: { end?: boolean } = {}): Promise<Task | null> {
+  return db.transaction('rw', db.tasks, async () => {
+    const line = await db.tasks.get(id);
+    if (!line || line.deleted) return null;
+    const { rows, kind } = await movingLines(line);
+    return writeMoved(rows, day, await placeOn(day, rows, kind, prevId, nextId, opts.end ?? false));
   });
 }

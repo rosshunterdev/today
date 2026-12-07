@@ -36,7 +36,7 @@ describe('listOldPages', () => {
 describe('moving a page line', () => {
   it('moves a line onto today between neighbours, open, with indent and mark, and soft-deletes the original', async () => {
     const a = await addTask(TODAY, { text: 'a' });
-    const b = await addTask(TODAY, { text: 'b' });
+    const b = await addTask(TODAY, { text: 'b', indent: 1 }); // a detail of a, so an indented line landing beside it stays indented (D-047)
     const line = await addTask(FRI, { text: 'call bank', indent: 1 });
     await setMark(line.id, 'star');
     await setDone(line.id, true); // crossed off on the old page
@@ -134,5 +134,36 @@ describe('binning an old line', () => {
     expect(await listOldPages(TODAY)).toEqual([]);
     await restoreTask(line.id);
     expect((await listOldPages(TODAY)).map((p) => p.lines.map((l) => l.text))).toEqual([['call bank']]);
+  });
+});
+
+describe('groups on old pages', () => {
+  const YESTERDAY = '2026-10-19';
+  beforeEach(async () => {
+    await db.tasks.clear();
+    await db.days.clear();
+  });
+
+  it('> on an old main line takes its open details; a detail shown alone goes alone, as an ordinary line', async () => {
+    await db.tasks.bulkAdd([
+      makeTask({ id: 'A', day: YESTERDAY, position: 'a0', text: 'A' }),
+      makeTask({ id: 'a1', day: YESTERDAY, position: 'a1', indent: 1, text: 'a1' }),
+      // Finished before that day ended, so the old page shows its open detail alone.
+      makeTask({ id: 'B', day: YESTERDAY, position: 'a2', text: 'B', done: true, doneAt: '2026-10-19T05:00:00.000Z' }),
+      makeTask({ id: 'b1', day: YESTERDAY, position: 'a3', indent: 1, text: 'b1' }),
+    ]);
+    expect((await listOldPages(TODAY))[0].lines.map((l) => l.id)).toEqual(['A', 'a1', 'b1']);
+    await pageLineToTodayEnd('A', TODAY);
+    await pageLineToTodayEnd('b1', TODAY);
+    expect((await listDay(TODAY)).map((t) => `${t.text}${t.indent ? '>' : ''}`)).toEqual(['A', 'a1>', 'b1']);
+  });
+
+  it('refuses to make a group a week goal', async () => {
+    await db.tasks.bulkAdd([
+      makeTask({ id: 'A', day: YESTERDAY, position: 'a0' }),
+      makeTask({ id: 'a1', day: YESTERDAY, position: 'a1', indent: 1 }),
+    ]);
+    expect(await pageLineToGoal('A', '2026-10-19', null, null)).toBeNull();
+    expect((await db.tasks.get('A'))!.deleted).toBe(false);
   });
 });

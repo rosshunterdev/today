@@ -1,42 +1,23 @@
 import { db } from './db';
 import type { Task } from '../model';
 import { positionBetween } from '../order/position';
-import { freePosition, listAdmin, listDay, nowIso } from './tasks';
+import { freePosition, listAdmin, listDay, movingLines, nowIso, placeOn, writeMoved } from './tasks';
 
-// A line moved into Admin: a new open row with no day plus a soft delete of the old one, in one transaction
-// (the same shape as taskToDay). A project step belongs to its board, so it is refused and nothing is written.
-export function taskToAdmin(id: string, prevId: string | null, nextId: string | null): Promise<Task | null> {
+// A line moved into Admin, with its group (D-047), in one transaction (the same shape as taskToDay). A project step
+// belongs to its board, so a group holding one is refused and nothing is written.
+export function taskToAdmin(id: string, prevId: string | null, nextId: string | null, opts: { end?: boolean } = {}): Promise<Task | null> {
   return db.transaction('rw', db.tasks, async () => {
     const line = await db.tasks.get(id);
     if (!line || line.deleted || line.projectId) return null;
-    const prev = prevId ? await db.tasks.get(prevId) : undefined;
-    const next = nextId ? await db.tasks.get(nextId) : undefined;
-    const now = nowIso();
-    const job: Task = {
-      ...line,
-      id: crypto.randomUUID(),
-      day: null,
-      notes: line.notes ?? '',
-      done: false,
-      doneAt: null,
-      position: positionBetween(prev?.position ?? null, next?.position ?? null),
-      createdAt: now,
-      updatedAt: now,
-      deleted: false,
-    };
-    await db.tasks.add(job);
-    await db.tasks.update(id, { deleted: true, updatedAt: now });
-    return job;
+    const { rows, kind } = await movingLines(line);
+    if (rows.some((r) => r.projectId)) return null;
+    return writeMoved(rows, null, await placeOn(null, rows, kind, prevId, nextId, opts.end ?? false));
   });
 }
 
-// Dropped on the Admin tray: to the end of Admin. Read and move in one transaction, so two quick drops queue up.
-export function taskToAdminEnd(id: string): Promise<Task | null> {
-  return db.transaction('rw', db.tasks, async () => {
-    const rows = await listAdmin();
-    return taskToAdmin(id, rows[rows.length - 1]?.id ?? null, null);
-  });
-}
+// Dropped on the Admin tray: to the end of Admin, where a lone detail stands alone. The read and move share one
+// transaction, so two quick drops queue up.
+export const taskToAdminEnd = (id: string): Promise<Task | null> => taskToAdmin(id, null, null, { end: true });
 
 // Crossed off in Admin: done and filed at the end of today in one write, so it shows on today's page and in the
 // calendar. Returns the job's Admin position for the undo, or null when the job is no longer an open Admin job.

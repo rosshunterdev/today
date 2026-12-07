@@ -94,3 +94,32 @@ describe('admin store', () => {
     expect((await db.tasks.get(job.id))!.day).toBe(TODAY);
   });
 });
+
+describe('admin store: groups', () => {
+  beforeEach(async () => {
+    await db.tasks.clear();
+  });
+
+  it('takes a group to the end of Admin, and refuses a group holding a project step', async () => {
+    await db.tasks.bulkAdd([
+      makeTask({ id: 'A', day: TODAY, position: 'a0', text: 'A' }),
+      makeTask({ id: 'a1', day: TODAY, position: 'a1', indent: 1, text: 'a1' }),
+      makeTask({ id: 'S', day: TODAY, position: 'a2', text: 'S' }),
+      makeTask({ id: 's1', day: TODAY, position: 'a3', indent: 1, text: 's1', projectId: 'p1', stage: 'todo', stepPosition: 'a0' }),
+    ]);
+    await taskToAdminEnd('A');
+    expect((await listAdmin()).map((t) => `${t.text}${t.indent ? '>' : ''}`)).toEqual(['A', 'a1>']);
+    expect(await taskToAdminEnd('S')).toBeNull();
+    expect((await db.tasks.get('S'))!.deleted).toBe(false);
+    expect((await db.tasks.get('s1'))!.deleted).toBe(false);
+  });
+
+  it('a lone detail sent to Admin arrives as an ordinary job', async () => {
+    await db.tasks.bulkAdd([
+      makeTask({ id: 'A', day: TODAY, position: 'a0' }),
+      makeTask({ id: 'a1', day: TODAY, position: 'a1', indent: 1, text: 'a1' }),
+    ]);
+    await taskToAdminEnd('a1');
+    expect((await listAdmin())[0]).toMatchObject({ text: 'a1', indent: 0 });
+  });
+});

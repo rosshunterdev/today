@@ -72,8 +72,12 @@ export function DragBoard({ day, tomorrow, week, children }: { day: string; tomo
         void (from === 'old' ? pageLineToGoal : taskToGoal)(id, week, prevId, nextId);
       } else {
         // Today and Tomorrow are both days of tasks: a goal becomes a task there, any other line moves day.
+        // Dropped on the list or a corner rather than on a line, it goes to the end, where a lone detail stands alone.
         const target = to === 'today' ? day : tomorrow;
-        void (from === 'week' ? goalToTask : taskToDay)(id, target, prevId, nextId);
+        const overId = over ? String(over.id) : '';
+        const end = !taskIds.includes(overId) && !tomorrowIds.includes(overId);
+        if (from === 'week') void goalToTask(id, target, prevId, nextId);
+        else void taskToDay(id, target, prevId, nextId, { end });
       }
     }
   }
