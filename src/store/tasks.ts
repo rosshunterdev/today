@@ -122,6 +122,26 @@ export function restoreTask(id: string): Promise<void> {
   });
 }
 
+// The bin: a main line goes with every detail, crossed off or not (D-047). Returns the ids binned, main line first.
+export function binGroup(id: string): Promise<string[]> {
+  return db.transaction('rw', db.tasks, async () => {
+    const row = await db.tasks.get(id);
+    if (!row || row.deleted) return [];
+    const group = groupOf(await listPage(row.day), id);
+    const lines = group.length > 0 ? group : [row];
+    const now = nowIso();
+    for (const t of lines) await db.tasks.update(t.id, { deleted: true, updatedAt: now });
+    return lines.map((t) => t.id);
+  });
+}
+
+// The bin's undo: every line back where it was, in order.
+export function restoreGroup(ids: string[]): Promise<void> {
+  return db.transaction('rw', db.tasks, async () => {
+    for (const id of ids) await restoreTask(id);
+  });
+}
+
 export function moveTask(id: string, prevId: string | null, nextId: string | null): Promise<void> {
   return db.transaction('rw', db.tasks, async () => {
     const prev = prevId ? await db.tasks.get(prevId) : undefined;

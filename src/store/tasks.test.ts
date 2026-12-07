@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { db } from './db';
 import { listOldPages } from './pages';
 import { makeTask } from '../test/factories';
-import { listAdmin, listDay, listBetween, addTask, updateText, setIndent, setMark, setDone, setNotes, deleteTask, moveTask, moveOnPage, restoreTask, taskToDay } from './tasks';
+import { listAdmin, listDay, listBetween, addTask, updateText, setIndent, setMark, setDone, setNotes, deleteTask, moveTask, moveOnPage, restoreTask, taskToDay, binGroup, restoreGroup } from './tasks';
 
 const DAY = '2026-10-02';
 const texts = async () => (await listDay(DAY)).map((t) => t.text);
@@ -329,5 +329,27 @@ describe('groups: moving to another page', () => {
     ]);
     await taskToDay('A', TOMORROW, 'T', 't1');
     expect(await page(TOMORROW)).toEqual(['T', 't1>', 'A', 'a1>', 'U']);
+  });
+});
+
+describe('groups: the bin', () => {
+  it('bins a main line with every detail and restores them all in place', async () => {
+    await db.tasks.bulkAdd([
+      makeTask({ id: 'A', day: DAY, position: 'a0' }),
+      makeTask({ id: 'a1', day: DAY, position: 'a1', indent: 1, done: true, doneAt: '2026-10-02T01:00:00.000Z' }),
+      makeTask({ id: 'B', day: DAY, position: 'a2' }),
+    ]);
+    expect(await binGroup('A')).toEqual(['A', 'a1']);
+    expect((await listDay(DAY)).map((t) => t.id)).toEqual(['B']);
+    await restoreGroup(['A', 'a1']);
+    expect((await listDay(DAY)).map((t) => t.id)).toEqual(['A', 'a1', 'B']);
+  });
+
+  it('bins a detail alone', async () => {
+    await db.tasks.bulkAdd([
+      makeTask({ id: 'A', day: DAY, position: 'a0' }),
+      makeTask({ id: 'a1', day: DAY, position: 'a1', indent: 1 }),
+    ]);
+    expect(await binGroup('a1')).toEqual(['a1']);
   });
 });
