@@ -1453,10 +1453,10 @@ body:has(.kbd-bar) .slip-region {
     position: absolute;
     top: 50%;
     left: 50%;
-    width: 3px;
-    height: 2.75rem;
+    width: 4px;
+    height: 3.5rem;
     border-radius: 999px;
-    background: var(--line);
+    background: var(--faint);
     translate: -50% -50%;
     transition:
       background-color 150ms ease,
@@ -1466,7 +1466,7 @@ body:has(.kbd-bar) .slip-region {
   .split-handle:hover::before,
   .split-handle:active::before,
   .split-handle:focus-visible::before {
-    height: 4rem;
+    height: 4.5rem;
     background: var(--clay);
   }
 
@@ -1482,6 +1482,11 @@ body:has(.kbd-bar) .slip-region {
   }
 
   /* Folded, the week is a strip with its name running down it, and the bin and Admin tray stand in its foot. */
+  /* Folded, Today takes all the width the week gave up (its share alone would leave the rest empty). */
+  .book[data-folded='true'] .today-page {
+    flex-grow: 1;
+  }
+
   .book[data-folded='true'] .more-page {
     flex: 0 0 4.5rem;
     min-width: 0;
