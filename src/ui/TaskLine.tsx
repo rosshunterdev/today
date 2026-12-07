@@ -109,7 +109,9 @@ export function TaskLine(props: TaskLineProps) {
   function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
     if (e.key === 'Enter') {
       e.preventDefault();
-      onEnter();
+      // An empty detail: Return ends the group, as in an outliner, instead of adding another empty detail (D-047).
+      if (text.trim() === '' && !noted && (task.indent ?? 0) === 1 && onIndent) onIndent(0);
+      else onEnter();
     } else if (e.key === 'Tab' && onIndent && heading === null) {
       e.preventDefault();
       onIndent(e.shiftKey ? 0 : 1);

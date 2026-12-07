@@ -33,7 +33,9 @@ export function GhostLine(props: GhostLineProps) {
   function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
     if (e.key === 'Enter') {
       e.preventDefault();
-      commit();
+      // Empty and indented: Return takes the writing line back out, ending the group (D-047).
+      if (text.trim() === '' && indent === 1 && onIndent) onIndent(0);
+      else commit();
     } else if (e.key === 'Tab' && onIndent) {
       e.preventDefault();
       onIndent(e.shiftKey ? 0 : 1);
