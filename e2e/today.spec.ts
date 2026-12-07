@@ -108,3 +108,14 @@ test('phone: text stays its normal size', async ({ page }, testInfo) => {
   await page.goto('/');
   expect(await rootPx(page)).toBe(16);
 });
+
+test('a long line never makes the page wider than the screen', async ({ page }) => {
+  await page.goto('/');
+  await write(page, ['ask if they want a template, and what it could look like for their whole team next quarter']);
+  await page.getByRole('heading', { level: 1 }).click();
+  const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(await overflow()).toBe(0);
+  // Crossed off: the strike is drawn from the same measure, so it must stay inside too.
+  await page.getByRole('button', { name: /^Cross off ask if/ }).click();
+  expect(await overflow()).toBe(0);
+});
