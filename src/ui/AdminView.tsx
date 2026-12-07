@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { DndContext, type DragEndEvent, type DragStartEvent } from '@dnd-kit/core';
-import { listAdmin, moveOnPage } from '../store/tasks';
+import { listAdmin, moveOnPage, setDone } from '../store/tasks';
+import { roleOf } from '../order/groups';
 import { pageLineToTodayEnd } from '../store/pages';
 import { BIN_ID, collide } from '../order/drop';
 import { neighboursAfterMove } from '../order/reorder';
@@ -12,7 +13,8 @@ import { LineDragOverlay, useLineSensors } from './DragBoard';
 
 // Admin: jobs with no day and no project. Pulled onto today with >; crossed off, a job is filed under today.
 export function AdminView({ today }: { today: string }) {
-  const ids = useLiveQuery(async () => (await listAdmin()).map((t) => t.id), []) ?? [];
+  const jobs = useLiveQuery(() => listAdmin(), []) ?? [];
+  const ids = jobs.map((t) => t.id);
   const { bin, fileDone } = useBin();
   const sensors = useLineSensors();
   const [dragText, setDragText] = useState<string | null>(null);
@@ -53,6 +55,12 @@ export function AdminView({ today }: { today: string }) {
           placeholder="anything to sort out?"
           startFocus={false}
           onDone={(task) => {
+            // A detail crosses off in place, staying with its group; a crossed-off line (a detail taken out with ⇤)
+            // uncrosses in place. A job or a main line is filed under today with its group (D-047).
+            if (task.done || roleOf(jobs, task.id) === 'detail') {
+              void setDone(task.id, !task.done);
+              return;
+            }
             // The job leaves the list, so focus goes to the heading rather than falling to the page.
             document.getElementById('admin-heading')?.focus();
             void fileDone(task.id, today, task.text);

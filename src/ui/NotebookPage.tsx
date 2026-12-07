@@ -93,7 +93,7 @@ export function NotebookPage({ day, list = 'today', placeholder = "what's on tod
               onToggleDone={() => (onDone ? onDone(task) : void setDone(task.id, !task.done))}
               onCycleMark={() => void setMark(task.id, nextMark(task.mark))}
               onNotes={(notes) => void setNotes(task.id, notes)}
-              onMoveToday={onMoveToday && !isHeading(task.text) ? (button) => onMoveToday(task, button) : undefined}
+              onMoveToday={onMoveToday && !isHeading(task.text) && !task.done ? (button) => onMoveToday(task, button) : undefined}
             />
           ))}
           <GhostLine

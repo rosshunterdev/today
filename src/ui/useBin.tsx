@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { LineSource } from '../order/drop';
 import { binGroup, restoreGroup } from '../store/tasks';
 import { deleteGoal, restoreGoal } from '../store/goals';
-import { fileAdminDone, unfileAdminDone } from '../store/admin';
+import { fileAdminDone, unfileAdminDone, type FiledRow } from '../store/admin';
 import { UndoSlip } from './UndoSlip';
 
 export interface BinnedLine {
@@ -29,7 +29,7 @@ async function remove(line: BinnedLine): Promise<string[]> {
 }
 const restore = (line: BinnedLine, ids: string[]) => (line.from === 'week' ? restoreGoal(line.id) : restoreGroup(ids));
 
-type Slip = { kind: 'bin'; line: BinnedLine; ids: string[] } | { kind: 'filed'; id: string; text: string; position: string };
+type Slip = { kind: 'bin'; line: BinnedLine; ids: string[] } | { kind: 'filed'; text: string; rows: FiledRow[] };
 
 const BinContext = createContext<BinApi | null>(null);
 
@@ -48,10 +48,10 @@ export function BinProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const fileDone = useCallback(async (id: string, today: string, text: string) => {
-    const position = await fileAdminDone(id, today);
-    if (position === null) return;
+    const rows = await fileAdminDone(id, today);
+    if (rows === null) return;
     setPaused(false);
-    setLast({ kind: 'filed', id, text, position });
+    setLast({ kind: 'filed', text, rows });
   }, []);
 
   const undo = useCallback(async () => {
@@ -59,7 +59,7 @@ export function BinProvider({ children }: { children: ReactNode }) {
     if (!slip) return;
     setLast(null);
     if (slip.kind === 'bin') await restore(slip.line, slip.ids);
-    else await unfileAdminDone(slip.id, slip.position);
+    else await unfileAdminDone(slip.rows);
   }, []);
 
   // Each new bin starts the count again.
@@ -89,7 +89,7 @@ export function BinProvider({ children }: { children: ReactNode }) {
       <UndoSlip
         text={last ? (last.kind === 'bin' ? last.line.text : last.text) : null}
         verb={last?.kind === 'filed' ? 'done' : 'binned'}
-        more={last?.kind === 'bin' ? last.ids.length - 1 : 0}
+        more={last ? (last.kind === 'bin' ? last.ids.length : last.rows.length) - 1 : 0}
         onUndo={() => void undo()} onPause={setPaused} />
     </BinContext.Provider>
   );

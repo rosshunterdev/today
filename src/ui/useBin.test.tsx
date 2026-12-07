@@ -8,7 +8,7 @@ import { fileAdminDone, unfileAdminDone } from '../store/admin';
 
 vi.mock('../store/tasks', () => ({ binGroup: vi.fn(async (id: string) => [id]), restoreGroup: vi.fn(async () => {}) }));
 vi.mock('../store/goals', () => ({ deleteGoal: vi.fn(async () => {}), restoreGoal: vi.fn(async () => {}) }));
-vi.mock('../store/admin', () => ({ fileAdminDone: vi.fn(async () => 'a5'), unfileAdminDone: vi.fn(async () => {}) }));
+vi.mock('../store/admin', () => ({ fileAdminDone: vi.fn(async () => [{ id: 'j1', position: 'a5', indent: 0, reopen: true }]), unfileAdminDone: vi.fn(async () => {}) }));
 
 let api: BinApi;
 function Grab() {
@@ -159,8 +159,17 @@ describe('filing a done job', () => {
     await act(async () => {
       fireEvent.click(undoButton()!);
     });
-    expect(unfileAdminDone).toHaveBeenCalledWith('j1', 'a5');
+    expect(unfileAdminDone).toHaveBeenCalledWith([{ id: 'j1', position: 'a5', indent: 0, reopen: true }]);
     expect(restoreGroup).not.toHaveBeenCalled();
+  });
+
+  it('names how many details were filed with a job', async () => {
+    vi.mocked(fileAdminDone).mockResolvedValueOnce([
+      { id: 'j1', position: 'a5', indent: 0, reopen: true },
+      { id: 'd1', position: 'a6', indent: 1, reopen: true },
+    ]);
+    await file();
+    expect(screen.getByRole('status')).toHaveTextContent('done “renew rego” + 1');
   });
 
   it('shows no slip when the store refused to file', async () => {
