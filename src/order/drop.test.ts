@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { CollisionDetection } from '@dnd-kit/core';
-import { collide, resolveDrop, ADMIN_TRAY_ID, BIN_ID, CORNER_ID, LIST_DROP_ID, OLD_DROP_ID, type ListId } from './drop';
+import { collide, resolveDrop, listDropId, BIN_ID, CORNER_ID, LIST_DROP_ID, OLD_DROP_ID, type ListId } from './drop';
 
 const lists = { today: ['t1', 't2', 't3'], tomorrow: ['m1', 'm2'], week: ['g1', 'g2'] };
 
@@ -73,11 +73,17 @@ describe('resolveDrop', () => {
     expect(resolveDrop(lists, 'unknown', BIN_ID)).toEqual({ kind: 'none' });
   });
 
-  it('sends a task line to Admin from the tray, but never a goal', () => {
-    expect(resolveDrop(lists, 't2', ADMIN_TRAY_ID)).toEqual({ kind: 'admin', from: 'today', id: 't2' });
-    expect(resolveDrop(lists, 'm1', ADMIN_TRAY_ID)).toEqual({ kind: 'admin', from: 'tomorrow', id: 'm1' });
-    expect(resolveDrop(lists, 'o1', ADMIN_TRAY_ID, ['o1'])).toEqual({ kind: 'admin', from: 'old', id: 'o1' });
-    expect(resolveDrop(lists, 'g1', ADMIN_TRAY_ID)).toEqual({ kind: 'none' });
+  it('moves lines into a field and out of it, reorders inside it, and never takes a goal', () => {
+    const withField = { ...lists, 'field:s': ['f1', 'f2'] };
+    expect(resolveDrop(withField, 't1', 'f2')).toEqual({ kind: 'transfer', from: 'today', to: 'field:s', id: 't1', prevId: 'f1', nextId: 'f2' });
+    expect(resolveDrop(withField, 't1', listDropId('field:s'))).toEqual({ kind: 'transfer', from: 'today', to: 'field:s', id: 't1', prevId: 'f2', nextId: null });
+    expect(resolveDrop(withField, 'f1', 't2')).toEqual({ kind: 'transfer', from: 'field:s', to: 'today', id: 'f1', prevId: 't1', nextId: 't2' });
+    expect(resolveDrop(withField, 'f2', 'f1')).toEqual({ kind: 'reorder', list: 'field:s', id: 'f2', prevId: null, nextId: 'f1' });
+    expect(resolveDrop(withField, 'f1', BIN_ID)).toEqual({ kind: 'bin', from: 'field:s', id: 'f1' });
+    expect(resolveDrop(withField, 'o1', 'f1', ['o1'])).toEqual({ kind: 'transfer', from: 'old', to: 'field:s', id: 'o1', prevId: null, nextId: 'f1' });
+    // Goals live in their own table: a goal dropped on a field writes nothing and snaps back.
+    expect(resolveDrop(withField, 'g1', 'f1')).toEqual({ kind: 'none' });
+    expect(resolveDrop(withField, 'g1', listDropId('field:s'))).toEqual({ kind: 'none' });
   });
 });
 
@@ -199,13 +205,14 @@ describe('collide', () => {
     expect(run('today', { x: 200, y: 636 }, phoneWithBin)).toEqual([BIN_ID]);
   });
 
-  it('on a phone, a drop on the floating Admin tray means Admin, even over a line', () => {
-    const phoneWithTray: Box[] = [...phoneWithBin, { id: ADMIN_TRAY_ID, top: 608, left: 40, width: 120, height: 56 }];
-    expect(run('today', { x: 100, y: 636 }, phoneWithTray)).toEqual([ADMIN_TRAY_ID]);
-  });
-
-  it('keyboard drags never land on the Admin tray', () => {
-    expect(run('today', null, [...boxes, { id: ADMIN_TRAY_ID, top: 80, left: 0, width: 600, height: 36 }])[0]).toBe('t1');
+  it('over a field below the week, only its own targets count', () => {
+    const withField: Box[] = [
+      ...boxes,
+      { id: listDropId('field:s'), list: 'field:s', top: 760, left: 900, width: 270, height: 150 },
+      { id: 'f1', list: 'field:s', top: 800, left: 900, width: 270, height: 36 },
+    ];
+    expect(run('today', { x: 1000, y: 815 }, withField)).toEqual(['f1']);
+    expect(run('today', { x: 1000, y: 880 }, withField)).toEqual([listDropId('field:s')]);
   });
 
   it('keyboard drags never land in the bin, even when it is nearest', () => {

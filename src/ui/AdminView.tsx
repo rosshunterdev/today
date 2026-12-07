@@ -5,7 +5,7 @@ import { listField, moveOnPage, setDone } from '../store/tasks';
 import { roleOf } from '../order/groups';
 import { FIELD_ID } from '../board/defaults';
 import { pageLineToTodayEnd } from '../store/pages';
-import { BIN_ID, collide } from '../order/drop';
+import { BIN_ID, collide, fieldList } from '../order/drop';
 import { neighboursAfterMove } from '../order/reorder';
 import { NotebookPage } from './NotebookPage';
 import { Bin } from './Bin';
@@ -30,7 +30,7 @@ export function AdminView({ today }: { today: string }) {
     const id = String(active.id);
     const overId = String(over.id);
     if (overId === BIN_ID) {
-      void bin({ from: 'admin', id, text: String(active.data.current?.text ?? '') });
+      void bin({ from: fieldList(FIELD_ID.admin), id, text: String(active.data.current?.text ?? '') });
     } else if (overId !== id && ids.includes(overId)) {
       const { prevId, nextId } = neighboursAfterMove(ids, id, overId);
       void moveOnPage(id, prevId, nextId);
@@ -52,7 +52,8 @@ export function AdminView({ today }: { today: string }) {
         </h1>
         <NotebookPage
           page={{ field: FIELD_ID.admin }}
-          list="admin"
+          list={fieldList(FIELD_ID.admin)}
+          names={{ line: 'Job', ghost: 'New job' }}
           placeholder="anything to sort out?"
           startFocus={false}
           onDone={(task) => {

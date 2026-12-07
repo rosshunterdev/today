@@ -150,7 +150,7 @@ describe('NotebookPage as Admin', () => {
 
   it('writes jobs with no day, under its own labels and prompt', async () => {
     const user = userEvent.setup();
-    render(<NotebookPage page={{ field: 'admin' }} list="admin" placeholder="anything to sort out?" />);
+    render(<NotebookPage page={{ field: 'admin' }} list="field:admin" names={{ line: 'Job', ghost: 'New job' }} placeholder="anything to sort out?" />);
     const writing = await screen.findByRole('textbox', { name: 'New job' });
     expect(writing).toHaveAttribute('placeholder', 'anything to sort out?');
     await user.click(writing);
@@ -165,7 +165,7 @@ describe('NotebookPage as Admin', () => {
     await addTask({ field: 'admin' }, { text: '# car' });
     const onDone = vi.fn();
     const onMoveToday = vi.fn();
-    render(<NotebookPage page={{ field: 'admin' }} list="admin" onDone={onDone} onMoveToday={onMoveToday} />);
+    render(<NotebookPage page={{ field: 'admin' }} list="field:admin" names={{ line: 'Job', ghost: 'New job' }} onDone={onDone} onMoveToday={onMoveToday} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Cross off renew rego' }));
     expect(onDone).toHaveBeenCalledWith(expect.objectContaining({ text: 'renew rego' }));
     fireEvent.click(screen.getByRole('button', { name: 'Move renew rego to today' }));

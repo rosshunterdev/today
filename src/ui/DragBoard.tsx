@@ -12,13 +12,13 @@ import {
   type DragStartEvent,
 } from '@dnd-kit/core';
 import { sortableKeyboardCoordinates } from '@dnd-kit/sortable';
-import { listDay, moveOnPage, taskToDay } from '../store/tasks';
+import { listDay, listField, moveOnPage, taskToDay } from '../store/tasks';
 import { goalToTask, listWeek, moveGoal, taskToGoal } from '../store/goals';
 import { listOldPages, pageLineToGoal } from '../store/pages';
-import { collide, resolveDrop } from '../order/drop';
+import { listLineFields } from '../store/fields';
+import { collide, fieldList, fieldOf, resolveDrop, type FieldList, type Lists } from '../order/drop';
 import { useBin } from './useBin';
-import { taskToFieldEnd } from '../store/fieldLines';
-import { FIELD_ID } from '../board/defaults';
+import { taskToField } from '../store/fieldLines';
 
 // The sensors every page of lines uses: a short mouse move, a long press on touch, and the keyboard.
 export function useLineSensors() {
@@ -60,12 +60,18 @@ export function LineDragOverlay({ lifted }: { lifted: Lifted | null }) {
   );
 }
 
-// One drag context for today's page, Tomorrow, the week note and the old pages, so a line can move between them.
+// One drag context for today's page, Tomorrow, the week note, the fields and the old pages, so a line can move between them.
 export function DragBoard({ day, tomorrow, week, children }: { day: string; tomorrow: string; week: string; children: ReactNode }) {
   const taskIds = useLiveQuery(async () => (await listDay(day)).map((t) => t.id), [day]) ?? [];
   const tomorrowIds = useLiveQuery(async () => (await listDay(tomorrow)).map((t) => t.id), [tomorrow]) ?? [];
   const goalIds = useLiveQuery(async () => (await listWeek(week)).map((g) => g.id), [week]) ?? [];
   const oldIds = useLiveQuery(async () => (await listOldPages(day)).flatMap((p) => p.lines.map((l) => l.id)), [day]) ?? [];
+  const fieldIds =
+    useLiveQuery(async () => {
+      const out: Partial<Record<FieldList, string[]>> = {};
+      for (const f of await listLineFields()) out[fieldList(f.id)] = (await listField(f.id)).map((t) => t.id);
+      return out;
+    }, []) ?? {};
   const { bin } = useBin();
   const [lifted, setLifted] = useState<Lifted | null>(null);
   const sensors = useLineSensors();
@@ -76,25 +82,26 @@ export function DragBoard({ day, tomorrow, week, children }: { day: string; tomo
 
   function handleDragEnd({ active, over }: DragEndEvent) {
     setLifted(null);
-    const drop = resolveDrop({ today: taskIds, tomorrow: tomorrowIds, week: goalIds }, String(active.id), over ? String(over.id) : null, oldIds);
+    const lists: Lists = { today: taskIds, tomorrow: tomorrowIds, week: goalIds, ...fieldIds };
+    const overId = over ? String(over.id) : null;
+    const drop = resolveDrop(lists, String(active.id), overId, oldIds);
+    // Dropped on a list or a corner rather than on a line, it goes to the end, where a lone detail stands alone.
+    const end = !Object.values(lists).some((ids) => ids?.includes(overId ?? ''));
     if (drop.kind === 'bin') {
       void bin({ from: drop.from, id: drop.id, text: String(active.data.current?.text ?? '') });
-    } else if (drop.kind === 'admin') {
-      // A project step is refused by the store (nothing written), so it snaps back to where it was.
-      void taskToFieldEnd(drop.id, FIELD_ID.admin);
     } else if (drop.kind === 'reorder') {
       void (drop.list === 'week' ? moveGoal : moveOnPage)(drop.id, drop.prevId, drop.nextId);
     } else if (drop.kind === 'transfer') {
       const { from, to, id, prevId, nextId } = drop;
-      if (to === 'week') {
+      const fieldId = fieldOf(to);
+      if (fieldId) {
         // A project step is refused by the store (nothing written), so it snaps back to where it was.
+        void taskToField(id, fieldId, prevId, nextId, { end });
+      } else if (to === 'week') {
         void (from === 'old' ? pageLineToGoal : taskToGoal)(id, week, prevId, nextId);
       } else {
         // Today and Tomorrow are both days of tasks: a goal becomes a task there, any other line moves day.
-        // Dropped on the list or a corner rather than on a line, it goes to the end, where a lone detail stands alone.
         const target = to === 'today' ? day : tomorrow;
-        const overId = over ? String(over.id) : '';
-        const end = !taskIds.includes(overId) && !tomorrowIds.includes(overId);
         if (from === 'week') void goalToTask(id, target, prevId, nextId);
         else void taskToDay(id, target, prevId, nextId, { end });
       }

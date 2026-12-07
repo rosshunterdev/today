@@ -11,6 +11,7 @@ import { GhostLine } from './GhostLine';
 import { usePointerCoarse } from './usePointerCoarse';
 import { KeyboardBar } from './KeyboardBar';
 import type { Task } from '../model';
+import type { FieldList } from '../order/drop';
 
 export const GHOST = 'ghost';
 
@@ -18,12 +19,12 @@ export const GHOST = 'ghost';
 const NAMES = {
   today: { line: 'Task', ghost: 'New task' },
   tomorrow: { line: 'Tomorrow task', ghost: 'New tomorrow task' },
-  admin: { line: 'Job', ghost: 'New job' },
 };
 
 interface NotebookPageProps {
   page: Page; // a day, or a field (D-049)
-  list?: 'today' | 'tomorrow' | 'admin';
+  list?: 'today' | 'tomorrow' | FieldList;
+  names?: { line: string; ghost: string }; // a field's line names, which say which field
   placeholder?: string;
   // Whether the cursor starts in the writing line. Left out, it does on mouse/trackpad devices only:
   // phones can't raise the keyboard without a tap, so focusing there would only show the bar with no keyboard.
@@ -34,7 +35,7 @@ interface NotebookPageProps {
   onMoveToday?: (task: Task, button: HTMLButtonElement) => void;
 }
 
-export function NotebookPage({ page, list = 'today', placeholder = "what's on today?", startFocus, onDone, onMoveToday }: NotebookPageProps) {
+export function NotebookPage({ page, list = 'today', names, placeholder = "what's on today?", startFocus, onDone, onMoveToday }: NotebookPageProps) {
   const key = typeof page === 'string' ? page : `field:${page.field}`;
   const tasks = useLiveQuery(() => listPage(page), [key]);
   const [focusId, setFocusId] = useState<string | null>(() =>
@@ -44,6 +45,7 @@ export function NotebookPage({ page, list = 'today', placeholder = "what's on to
   const [ghostIndent, setGhostIndent] = useState<0 | 1>(0);
   const clearFocus = useCallback(() => setFocusId(null), []);
   const coarse = usePointerCoarse();
+  const labels = names ?? NAMES[list as 'today' | 'tomorrow'];
   const { active } = useDndContext();
 
   if (!tasks) return null;
@@ -89,7 +91,7 @@ export function NotebookPage({ page, list = 'today', placeholder = "what's on to
               key={task.id}
               task={task}
               list={list}
-              label={NAMES[list].line}
+              label={labels.line}
               coarse={coarse}
               focusRequested={focusId === task.id}
               onFocusHandled={clearFocus}
@@ -108,7 +110,7 @@ export function NotebookPage({ page, list = 'today', placeholder = "what's on to
           ))}
           <GhostLine
             indent={ghostIndent}
-            label={NAMES[list].ghost}
+            label={labels.ghost}
             placeholder={tasks.length === 0 ? placeholder : ''}
             focusRequested={focusId === GHOST}
             onFocusHandled={clearFocus}
