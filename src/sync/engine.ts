@@ -6,6 +6,7 @@ import {
   dirtyRows,
   getWatermark,
   markPushed,
+  repairFields,
   repairPositions,
   setWatermark,
 } from '../store/syncState';
@@ -24,21 +25,27 @@ export async function syncOnce(
   const active = opts.active ?? (() => true);
   const days = new Set<string>();
   const weeks = new Set<string>();
-  let admin = false;
+  const fields = new Set<string>();
+  let undated = false;
   for (const table of SYNC_TABLES) {
     const pulled = await pull(remote, table, pageSize, active);
     if (!pulled) return;
-    // An undated project step sits only on its board, so it has no page positions to repair; an Admin job (no day, no project) does.
+    // An undated project step sits only on its board, so it has no page positions to repair; a field line does.
     if (table === 'tasks') {
       for (const r of pulled) {
         if (r.day) days.add(r.day as string);
-        else if (!r.projectId) admin = true;
+        else if (!r.projectId) {
+          undated = true;
+          if (r.fieldId) fields.add(r.fieldId as string);
+        }
       }
     }
+    if (table === 'fields' && pulled.length > 0) undated = true;
     if (table === 'goals') for (const r of pulled) weeks.add(r.week as string);
   }
   if (!active()) return;
-  await repairPositions([...days], [...weeks], admin);
+  if (undated) for (const id of await repairFields()) fields.add(id);
+  await repairPositions([...days], [...weeks], [...fields]);
   for (const table of SYNC_TABLES) if (!(await push(remote, table, pageSize, active))) return;
 }
 

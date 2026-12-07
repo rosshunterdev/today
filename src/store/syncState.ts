@@ -3,13 +3,14 @@ import { db, type SyncFields } from './db';
 import { KEY, type LocalRow, type TableName } from '../sync/rows';
 import { positionRepairs } from '../order/repair';
 import { listField, nowIso } from './tasks';
-import { FIELD_ID } from '../board/defaults';
+import { coreField, FIELD_ID } from '../board/defaults';
 
 export type { TableName } from '../sync/rows';
 
 // Days and weeks first: a page's binned flag lands before its lines do.
 // Projects before tasks: a board exists before its steps.
-export const SYNC_TABLES: TableName[] = ['days', 'weeks', 'projects', 'tasks', 'goals'];
+// Fields before tasks: a field exists before its lines.
+export const SYNC_TABLES: TableName[] = ['days', 'weeks', 'projects', 'fields', 'tasks', 'goals'];
 
 type Stored = LocalRow & SyncFields;
 const table = (name: TableName) => db.table(name) as Table<Stored, string>;
@@ -47,21 +48,50 @@ export function markPushed(name: TableName, rows: LocalRow[]): Promise<void> {
   });
 }
 
-// With `admin`, also repair the Admin list (jobs with no day and no project), when a pulled row may have joined it.
-export function repairPositions(days: string[], weeks: string[], admin = false): Promise<void> {
+// Also repairs each field in `fields`, when a pulled row may have joined its list.
+export function repairPositions(days: string[], weeks: string[], fields: string[] = []): Promise<void> {
   return db.transaction('rw', db.tasks, db.goals, async () => {
     const now = nowIso();
     for (const day of days) {
       const live = (await db.tasks.where('day').equals(day).toArray()).filter((t) => !t.deleted);
       for (const m of positionRepairs(live)) await db.tasks.update(m.id, { position: m.position, updatedAt: now });
     }
-    if (admin) {
-      for (const m of positionRepairs(await listField(FIELD_ID.admin))) await db.tasks.update(m.id, { position: m.position, updatedAt: now });
+    for (const fieldId of fields) {
+      for (const m of positionRepairs(await listField(fieldId))) await db.tasks.update(m.id, { position: m.position, updatedAt: now });
     }
     for (const week of weeks) {
       const live = (await db.goals.where('week').equals(week).toArray()).filter((g) => !g.deleted);
       for (const m of positionRepairs(live)) await db.goals.update(m.id, { position: m.position, updatedAt: now });
     }
+  });
+}
+
+// Keeps every undated line in a live field after a pull (D-049):
+// - a line from an older app version (no day, no project, no field) joins Admin;
+// - a line whose field never arrived gets that field back (Admin, or an untitled field);
+// - a line whose field was deleted is binned, as deleting the field would have done.
+// Returns the fields whose lists changed, for position repair.
+export function repairFields(): Promise<string[]> {
+  return db.transaction('rw', db.tasks, db.fields, async () => {
+    const now = nowIso();
+    const touched = new Set<string>();
+    const loose = await db.tasks.filter((t) => t.day == null && !t.projectId && !t.deleted).toArray();
+    for (const t of loose) {
+      let fieldId = t.fieldId;
+      if (!fieldId) {
+        fieldId = FIELD_ID.admin;
+        await db.tasks.update(t.id, { fieldId, updatedAt: now });
+        touched.add(fieldId);
+      }
+      const field = await db.fields.get(fieldId);
+      if (!field) {
+        await db.fields.put(fieldId === FIELD_ID.admin ? coreField('admin', now) : { ...coreField('admin', now), id: fieldId, title: '' });
+        touched.add(fieldId);
+      } else if (field.deleted) {
+        await db.tasks.update(t.id, { deleted: true, updatedAt: now });
+      }
+    }
+    return [...touched];
   });
 }
 

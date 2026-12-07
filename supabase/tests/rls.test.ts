@@ -3,7 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { admin, anon, conflictKeys, newUser, removeTrackedUsers, samples, taskRow, T1, T2 } from './helpers';
 
 type User = { id: string; client: SupabaseClient };
-const tables = ['tasks', 'goals', 'days', 'weeks', 'projects'] as const;
+const tables = ['tasks', 'goals', 'days', 'weeks', 'projects', 'fields'] as const;
 
 let a: User;
 let b: User;

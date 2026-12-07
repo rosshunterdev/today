@@ -79,4 +79,12 @@ describe('codecs', () => {
     const task = makeTask({ mark: 'star', notes: 'note', done: true, doneAt: '2026-10-01T02:00:00.000Z', projectId: null, stage: null, stepPosition: null, fieldId: null });
     expect(fromServer('tasks', { ...toServer('tasks', task), server_updated_at: '2026-10-25T00:00:00+00:00' })).toEqual(task);
   });
+
+  it('carries a field, its layout as an object, and a task’s field both ways', () => {
+    const T = '2026-12-07T00:00:00.000Z';
+    const f = { id: 'support', title: 'Support work', kind: 'lines', layout: { x: 7, y: 8, w: 5, h: 8 }, createdAt: T, updatedAt: T, deleted: false };
+    expect(toServer('fields', f)).toEqual({ id: 'support', title: 'Support work', kind: 'lines', layout: { x: 7, y: 8, w: 5, h: 8 }, created_at: T, updated_at: T, deleted: false });
+    expect(fromServer('fields', { ...toServer('fields', f), user_id: 'u', server_updated_at: T })).toEqual(f);
+    expect(toServer('tasks', makeTask({ day: null, fieldId: 'support' }))).toMatchObject({ day: null, field_id: 'support' });
+  });
 });

@@ -87,6 +87,15 @@ export const samples = {
     updated_at: T1,
     deleted: false,
   }),
+  fields: () => ({
+    id: crypto.randomUUID(),
+    title: 'Support work',
+    kind: 'lines',
+    layout: { x: 7, y: 8, w: 5, h: 8 },
+    created_at: T1,
+    updated_at: T1,
+    deleted: false,
+  }),
   goals: () => ({
     id: crypto.randomUUID(),
     week: '2026-10-19',
@@ -103,4 +112,4 @@ export const samples = {
   weeks: () => ({ week: '2026-10-19', leftovers_dismissed: false, updated_at: T1 }),
 } as const;
 
-export const conflictKeys = { tasks: 'user_id,id', goals: 'user_id,id', days: 'user_id,day', weeks: 'user_id,week', projects: 'user_id,id' } as const;
+export const conflictKeys = { tasks: 'user_id,id', goals: 'user_id,id', days: 'user_id,day', weeks: 'user_id,week', projects: 'user_id,id', fields: 'user_id,id' } as const;

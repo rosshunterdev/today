@@ -129,4 +129,11 @@ describe('syncOnce', () => {
     expect(jobs.map((j) => j.text).sort()).toEqual(['mine', 'theirs']);
     expect(jobs[0].position).not.toBe(jobs[1].position);
   });
+
+  it('a line pulled from an older app version joins Admin', async () => {
+    remote.seed('tasks', { ...toServer('tasks', makeTask({ id: 'legacy', day: null, text: 'from my old phone' })), field_id: null });
+    await syncOnce(remote);
+    expect((await listField('admin')).map((t) => t.text)).toEqual(['from my old phone']);
+    expect(remote.rows.fields.get('admin')).toMatchObject({ title: 'Admin', kind: 'lines' });
+  });
 });

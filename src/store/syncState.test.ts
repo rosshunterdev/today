@@ -10,6 +10,7 @@ import {
   keepLocalLines,
   markPushed,
   removeLocalLines,
+  repairFields,
   repairPositions,
   setWatermark,
   wipeLocal,
@@ -114,6 +115,44 @@ describe('repairPositions', () => {
     expect(b.updatedAt > T1).toBe(true);
     expect((await db.tasks.get('gone'))!.position).toBe('a0');
     expect((await db.goals.get('g2'))!.position > 'a0').toBe(true);
+  });
+});
+
+describe('repairFields', () => {
+  const T = '2026-12-07T00:00:00.000Z';
+  beforeEach(async () => {
+    await Promise.all([db.tasks.clear(), db.fields.clear()]);
+  });
+
+  it('puts a line from an older app version (no field) into Admin, making Admin if it is missing', async () => {
+    await db.tasks.add(makeTask({ id: 'old', day: null, text: 'renew rego' }));
+    expect(await repairFields()).toEqual(['admin']);
+    expect(await db.tasks.get('old')).toMatchObject({ fieldId: 'admin', dirty: 1 });
+    expect(await db.fields.get('admin')).toMatchObject({ kind: 'lines', title: 'Admin', deleted: false });
+  });
+
+  it('gives back a field that never arrived, as Untitled', async () => {
+    await db.tasks.add(makeTask({ id: 'x', day: null, fieldId: 'lost' }));
+    expect(await repairFields()).toEqual(['lost']);
+    expect(await db.fields.get('lost')).toMatchObject({ id: 'lost', kind: 'lines', title: '', deleted: false });
+  });
+
+  it('bins a line whose field was deleted on another device', async () => {
+    await db.fields.add({ id: 'gone', title: 'Gone', kind: 'lines', layout: { x: 7, y: 8, w: 5, h: 8 }, createdAt: T, updatedAt: T, deleted: true });
+    await db.tasks.add(makeTask({ id: 'late', day: null, fieldId: 'gone' }));
+    await repairFields();
+    expect((await db.tasks.get('late'))!.deleted).toBe(true);
+  });
+
+  it('leaves project steps, dated lines and lines in live fields alone', async () => {
+    await db.fields.add({ id: 'uni', title: 'Uni', kind: 'lines', layout: { x: 7, y: 8, w: 5, h: 8 }, createdAt: T, updatedAt: T, deleted: false });
+    await db.tasks.bulkAdd([
+      makeTask({ id: 'step', day: null, projectId: 'p1', stage: 'todo', stepPosition: 'a0' }),
+      makeTask({ id: 'dated', day: '2026-12-07' }),
+      makeTask({ id: 'ok', day: null, fieldId: 'uni' }),
+    ]);
+    expect(await repairFields()).toEqual([]);
+    expect(await db.fields.count()).toBe(1);
   });
 });
 
