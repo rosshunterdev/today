@@ -15,6 +15,7 @@ export interface Task {
   projectId?: string | null; // missing or null: an ordinary line
   stage?: Stage | null; // board column while not done; done lines are in Done. Missing reads as To Do.
   stepPosition?: string | null; // fractional index: order within the board column
+  fieldId?: string | null; // a line in a field: day null, no project (D-049). Missing on rows written before fields.
   createdAt: string;
   updatedAt: string;
   deleted: boolean;
@@ -54,4 +55,25 @@ export interface WeekRecord {
   week: string;
   leftoversDismissed: boolean;
   updatedAt: string;
+}
+
+// What a tile on the board is (D-049). Only lists of lines for now; more kinds can join later.
+export type FieldKind = 'today' | 'week' | 'lines';
+
+// A tile's place on the board, in whole grid cells: 12 columns wide, rows of --row.
+export interface Layout {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export interface Field {
+  id: string;
+  title: string;
+  kind: FieldKind;
+  layout: Layout;
+  createdAt: string;
+  updatedAt: string;
+  deleted: boolean;
 }

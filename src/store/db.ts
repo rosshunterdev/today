@@ -1,5 +1,6 @@
 import Dexie, { type EntityTable, type Table } from 'dexie';
-import type { Task, DayRecord, Goal, WeekRecord, Project } from '../model';
+import type { Task, DayRecord, Goal, WeekRecord, Project, Field } from '../model';
+import { coreField } from '../board/defaults';
 import { pageLines } from '../day/pages';
 
 // Sync bookkeeping on every row: dirty (0/1, indexable) while updatedAt differs from syncedAt,
@@ -21,6 +22,7 @@ export const db = new Dexie('today') as Dexie & {
   weeks: EntityTable<WeekRecord & SyncFields, 'week'>;
   meta: EntityTable<MetaRecord, 'key'>;
   projects: EntityTable<Project & SyncFields, 'id'>;
+  fields: EntityTable<Field & SyncFields, 'id'>;
 };
 
 db.version(1).stores({
@@ -96,9 +98,43 @@ db.version(5)
     await tx.table('meta').delete('pulled:tasks'); // watermarkKey('tasks') in syncState.ts
   });
 
+// v6: fields (D-049). Every undated line that isn't a project step moves into an "Admin" field, so Admin becomes one
+// field among many, and Today and This week get rows of their own for their place on the board. Rows written here are
+// marked dirty by hand. Forgetting the tasks watermark pulls every task once more, in case an older version stored
+// some without their field.
+db.version(6)
+  .stores({
+    tasks: 'id, day, updatedAt, dirty, projectId, fieldId',
+    days: 'day, updatedAt, dirty',
+    goals: 'id, week, updatedAt, dirty',
+    weeks: 'week, updatedAt, dirty',
+    meta: 'key',
+    projects: 'id, updatedAt, dirty',
+    fields: 'id, updatedAt, dirty',
+  })
+  .upgrade(async (tx) => {
+    const now = new Date().toISOString();
+    const dirty = (f: Field) => ({ ...f, dirty: 1 as const, syncedAt: null });
+    await tx.table('fields').bulkPut([dirty(coreField('today', now)), dirty(coreField('week', now))]);
+    const tasks = tx.table('tasks');
+    const isLoose = (t: Task) => t.day == null && !t.projectId && !t.fieldId;
+    if ((await tasks.filter(isLoose).count()) > 0) {
+      await tx.table('fields').put(dirty(coreField('admin', now)));
+      await tasks.filter(isLoose).modify({ fieldId: 'admin', updatedAt: now, dirty: 1 });
+    }
+    await tx.table('meta').delete('pulled:tasks'); // watermarkKey('tasks') in syncState.ts
+  });
+
+// A new database starts with Today and This week (an upgraded one gets them above). Dexie waits only for a promise
+// that populate returns, so the bulkAdd is returned.
+db.on('populate', (tx) => {
+  const now = new Date().toISOString();
+  return tx.table('fields').bulkAdd([coreField('today', now), coreField('week', now)].map((f) => ({ ...f, dirty: 1, syncedAt: null })));
+});
+
 // Every store write already sets updatedAt, so dirtiness follows from it here and no store function changes.
 type Synced = SyncFields & { updatedAt: string };
-for (const table of [db.tasks, db.days, db.goals, db.weeks, db.projects] as unknown as Table<Synced>[]) {
+for (const table of [db.tasks, db.days, db.goals, db.weeks, db.projects, db.fields] as unknown as Table<Synced>[]) {
   table.hook('creating', (_key, obj) => {
     obj.dirty = obj.updatedAt === obj.syncedAt ? 0 : 1;
   });

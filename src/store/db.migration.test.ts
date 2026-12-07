@@ -29,7 +29,7 @@ describe('schema v3 upgrade', () => {
       ],
     );
     const { db } = await import('./db');
-    expect(db.verno).toBe(5);
+    expect(db.verno).toBe(6);
     expect(await db.days.get('2026-10-02')).toMatchObject({ binned: true });
     expect((await db.days.get('2026-10-02'))!.updatedAt > OLD).toBe(true);
     expect(await db.days.get('2026-10-06')).toBeUndefined();
@@ -54,7 +54,7 @@ describe('schema v4 upgrade', () => {
   it('marks every existing row dirty and adds an empty meta table', async () => {
     await seedV2([{ day: '2026-10-05', leftoversDismissed: false, updatedAt: OLD }], [makeTask({ id: 't', day: '2026-10-02' })]);
     const { db } = await import('./db');
-    expect(db.verno).toBe(5);
+    expect(db.verno).toBe(6);
     expect(await db.tasks.get('t')).toMatchObject({ dirty: 1, syncedAt: null });
     expect(await db.days.get('2026-10-05')).toMatchObject({ dirty: 1 });
     expect(await db.meta.count()).toBe(0);
@@ -99,6 +99,60 @@ describe('schema v5 upgrade', () => {
     expect(await db.meta.get('pulled:tasks')).toBeUndefined();
     expect(await db.meta.get('owner')).toEqual({ key: 'owner', value: 'user-1' });
     expect(await db.meta.get('pulled:goals')).toBeDefined();
+    db.close();
+  });
+});
+
+const V5 = {
+  tasks: 'id, day, updatedAt, dirty, projectId',
+  days: 'day, updatedAt, dirty',
+  goals: 'id, week, updatedAt, dirty',
+  weeks: 'week, updatedAt, dirty',
+  meta: 'key',
+  projects: 'id, updatedAt, dirty',
+};
+
+async function seedV5(tasks: object[]) {
+  const v5 = new Dexie('today');
+  v5.version(5).stores(V5);
+  await v5.table('tasks').bulkAdd(tasks);
+  await v5.table('meta').put({ key: 'pulled:tasks', value: OLD });
+  v5.close();
+}
+
+describe('schema v6 upgrade', () => {
+  it('moves undated lines into an Admin field and gives Today and This week rows of their own', async () => {
+    await seedV5([
+      makeTask({ id: 'job', day: null, text: 'renew rego' }),
+      makeTask({ id: 'step', day: null, projectId: 'p1', stage: 'todo', stepPosition: 'a0' }),
+      makeTask({ id: 'dated', day: '2026-12-01' }),
+    ]);
+    const { db } = await import('./db');
+    expect(db.verno).toBe(6);
+    expect(await db.fields.get('today')).toMatchObject({ kind: 'today', title: 'Today', layout: { x: 0, y: 0, w: 7, h: 16 }, deleted: false, dirty: 1 });
+    expect(await db.fields.get('week')).toMatchObject({ kind: 'week', title: 'This week', layout: { x: 7, y: 0, w: 5, h: 8 }, dirty: 1 });
+    expect(await db.fields.get('admin')).toMatchObject({ kind: 'lines', title: 'Admin', layout: { x: 7, y: 8, w: 5, h: 8 }, dirty: 1 });
+    const job = await db.tasks.get('job');
+    expect(job).toMatchObject({ fieldId: 'admin', dirty: 1 });
+    expect(job!.updatedAt > OLD).toBe(true);
+    expect((await db.tasks.get('step'))!.fieldId).toBeUndefined();
+    expect((await db.tasks.get('dated'))!.fieldId).toBeUndefined();
+    // Every task is pulled once more, in case an older version stored some without their field.
+    expect(await db.meta.get('pulled:tasks')).toBeUndefined();
+    db.close();
+  });
+
+  it('makes no Admin field when only project steps are undated', async () => {
+    await seedV5([makeTask({ id: 'step', day: null, projectId: 'p1', stage: 'todo', stepPosition: 'a0' })]);
+    const { db } = await import('./db');
+    expect((await db.fields.toArray()).map((f) => f.id).sort()).toEqual(['today', 'week']);
+    db.close();
+  });
+
+  it('starts a new database with Today and This week', async () => {
+    const { db } = await import('./db');
+    await db.open();
+    expect((await db.fields.toArray()).map((f) => f.id).sort()).toEqual(['today', 'week']);
     db.close();
   });
 });
