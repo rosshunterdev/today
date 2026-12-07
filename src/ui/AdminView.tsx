@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { DndContext, type DragEndEvent, type DragStartEvent } from '@dnd-kit/core';
-import { listAdmin, moveOnPage, setDone } from '../store/tasks';
+import { listField, moveOnPage, setDone } from '../store/tasks';
 import { roleOf } from '../order/groups';
+import { FIELD_ID } from '../board/defaults';
 import { pageLineToTodayEnd } from '../store/pages';
 import { BIN_ID, collide } from '../order/drop';
 import { neighboursAfterMove } from '../order/reorder';
@@ -13,7 +14,7 @@ import { LineDragOverlay, liftedOf, useLineSensors, type Lifted } from './DragBo
 
 // Admin: jobs with no day and no project. Pulled onto today with >; crossed off, a job is filed under today.
 export function AdminView({ today }: { today: string }) {
-  const jobs = useLiveQuery(() => listAdmin(), []) ?? [];
+  const jobs = useLiveQuery(() => listField(FIELD_ID.admin), []) ?? [];
   const ids = jobs.map((t) => t.id);
   const { bin, fileDone } = useBin();
   const sensors = useLineSensors();
@@ -50,7 +51,7 @@ export function AdminView({ today }: { today: string }) {
           Admin
         </h1>
         <NotebookPage
-          day={null}
+          page={{ field: FIELD_ID.admin }}
           list="admin"
           placeholder="anything to sort out?"
           startFocus={false}

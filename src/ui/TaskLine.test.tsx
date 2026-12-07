@@ -20,7 +20,7 @@ beforeEach(async () => {
 
 async function renderWith(text: string) {
   await addTask(DAY, { text });
-  render(<NotebookPage day={DAY} />);
+  render(<NotebookPage page={DAY} />);
   await waitFor(() => expect(lines()).toHaveLength(1));
 }
 
@@ -166,7 +166,7 @@ describe('notes', () => {
   it('a line with a note starts with it open, without taking the cursor', async () => {
     const t = await addTask(DAY, { text: 'message manager' });
     await setNotes(t.id, 'ask about projects');
-    render(<NotebookPage day={DAY} />);
+    render(<NotebookPage page={DAY} />);
     const box = await screen.findByRole('textbox', { name: /^Notes for / });
     expect(box).toHaveValue('ask about projects');
     expect(box).not.toHaveFocus();
@@ -177,7 +177,7 @@ describe('notes', () => {
     const user = userEvent.setup();
     const t = await addTask(DAY, { text: 'message manager' });
     await setNotes(t.id, 'ask about projects');
-    render(<NotebookPage day={DAY} />);
+    render(<NotebookPage page={DAY} />);
     await screen.findByRole('textbox', { name: 'Notes for message manager' });
     toggle().focus();
     await user.keyboard('{Escape}');
@@ -190,7 +190,7 @@ describe('notes', () => {
     const user = userEvent.setup();
     await addTask(DAY, { text: 'gym' });
     await addTask(DAY, { text: '' });
-    render(<NotebookPage day={DAY} />);
+    render(<NotebookPage page={DAY} />);
     await waitFor(() => expect(lines()).toHaveLength(2));
     expect(screen.getByRole('button', { name: 'Notes for line' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Notes for gym' }));
@@ -212,7 +212,7 @@ describe('notes', () => {
     const user = userEvent.setup();
     const t = await addTask(DAY, { text: '' });
     await setNotes(t.id, 'call back after 3');
-    render(<NotebookPage day={DAY} />);
+    render(<NotebookPage page={DAY} />);
     await waitFor(() => expect(lines()).toHaveLength(1));
     await user.click(lines()[0]);
     await user.keyboard('{Backspace}');
@@ -305,7 +305,7 @@ describe('headings', () => {
   it('draws # and trailing-colon lines as labels, without the symbol', async () => {
     await addTask(DAY, { text: '# Garden' });
     await addTask(DAY, { text: 'Admin:' });
-    render(<NotebookPage day={DAY} />);
+    render(<NotebookPage page={DAY} />);
     await waitFor(() => expect(screen.getAllByRole('textbox', { name: 'Heading' })).toHaveLength(2));
     const [job, admin] = screen.getAllByRole('textbox', { name: 'Heading' });
     expect(job).toHaveValue('Garden');
@@ -318,7 +318,7 @@ describe('headings', () => {
   it('shows the symbol while editing, typing goes on the end, and it hides again on leaving', async () => {
     const user = userEvent.setup();
     await addTask(DAY, { text: '# Garden' });
-    render(<NotebookPage day={DAY} />);
+    render(<NotebookPage page={DAY} />);
     await user.click(await screen.findByRole('textbox', { name: 'Heading' }));
     expect(heading()).toHaveValue('# Garden');
     await user.keyboard(' 2');
@@ -330,7 +330,7 @@ describe('headings', () => {
   it('becomes a task again when the symbol is deleted', async () => {
     const user = userEvent.setup();
     await addTask(DAY, { text: 'Admin:' });
-    render(<NotebookPage day={DAY} />);
+    render(<NotebookPage page={DAY} />);
     await user.click(await screen.findByRole('textbox', { name: 'Heading' }));
     await user.keyboard('{Backspace}');
     await waitFor(() => expect(screen.getByRole('textbox', { name: 'Task' })).toHaveValue('Admin'));
@@ -339,7 +339,7 @@ describe('headings', () => {
 
   it('a stroke never crosses a heading off', async () => {
     await addTask(DAY, { text: '# Garden' });
-    render(<NotebookPage day={DAY} />);
+    render(<NotebookPage page={DAY} />);
     const line = (await screen.findByRole('textbox', { name: 'Heading' })).closest('li')!;
     fireEvent.pointerDown(line, { clientX: 10, clientY: 10 });
     fireEvent.pointerUp(window, { clientX: 250, clientY: 12 });
@@ -350,7 +350,7 @@ describe('headings', () => {
   it('ignores a stored cross, indent and star, and gets them back when the symbol goes', async () => {
     const user = userEvent.setup();
     await db.tasks.add(makeTask({ day: DAY, text: 'Admin:', done: true, doneAt: '2026-10-02T01:00:00.000Z', indent: 1, mark: 'star' }));
-    render(<NotebookPage day={DAY} />);
+    render(<NotebookPage page={DAY} />);
     const line = (await screen.findByRole('textbox', { name: 'Heading' })).closest('li')!;
     expect(line).toHaveAttribute('data-done', 'false');
     expect(line).toHaveAttribute('data-indent', '0');
@@ -367,7 +367,7 @@ describe('headings', () => {
   it('Tab on a heading does not indent it', async () => {
     const user = userEvent.setup();
     await addTask(DAY, { text: '# Garden' });
-    render(<NotebookPage day={DAY} />);
+    render(<NotebookPage page={DAY} />);
     await user.click(await screen.findByRole('textbox', { name: 'Heading' }));
     await user.tab();
     await pause();

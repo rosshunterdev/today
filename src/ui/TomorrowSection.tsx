@@ -58,7 +58,7 @@ export function TomorrowSection({ day }: { day: string }) {
       </h2>
       {open && (
         <div id="tomorrow-lines">
-          <NotebookPage day={day} list="tomorrow" placeholder="what's on tomorrow?" startFocus={openedByTap} />
+          <NotebookPage page={day} list="tomorrow" placeholder="what's on tomorrow?" startFocus={openedByTap} />
         </div>
       )}
     </section>

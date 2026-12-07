@@ -23,13 +23,13 @@ afterEach(() => {
 describe('reorder affordance', () => {
   it('shows a handle per line on a mouse/trackpad device', async () => {
     mockPointerCoarse(false);
-    render(<NotebookPage day={DAY} />);
+    render(<NotebookPage page={DAY} />);
     await waitFor(() => expect(screen.getAllByRole('button', { name: 'Reorder' })).toHaveLength(2));
   });
 
   it('shows no handle on a touch device', async () => {
     mockPointerCoarse(true);
-    render(<NotebookPage day={DAY} />);
+    render(<NotebookPage page={DAY} />);
     await waitFor(() => expect(screen.getAllByRole('textbox', { name: 'Task' })).toHaveLength(2));
     expect(screen.queryByRole('button', { name: 'Reorder' })).toBeNull();
   });
@@ -44,7 +44,7 @@ describe('lifting a group', () => {
     render(
       <BinProvider>
         <DragBoard day={DAY} tomorrow="2026-10-03" week="2026-09-28">
-          <NotebookPage day={DAY} />
+          <NotebookPage page={DAY} />
         </DragBoard>
       </BinProvider>,
     );

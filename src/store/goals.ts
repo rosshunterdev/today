@@ -1,7 +1,7 @@
 import { db } from './db';
 import type { Goal, Task } from '../model';
 import { byPosition, positionBetween } from '../order/position';
-import { listPage, nowIso, releaseLeft } from './tasks';
+import { listPage, nowIso, pageOf, releaseLeft } from './tasks';
 import { detailsOf } from '../order/groups';
 import { copyGoalForWeek, leftoversSourceWeek } from '../day/week';
 import { isUnfinished } from '../day/leftovers';
@@ -73,7 +73,7 @@ export function taskToGoal(taskId: string, week: string, prevId: string | null, 
     const task = await db.tasks.get(taskId);
     if (!task || task.deleted || task.projectId) return null;
     // Week goals have no details: a line with open details stays where it is; crossed-off ones stay behind (D-047).
-    const details = detailsOf(await listPage(task.day), taskId);
+    const details = detailsOf(await listPage(pageOf(task)), taskId);
     if (details.some((d) => !d.done)) return null;
     const prev = prevId ? await db.goals.get(prevId) : undefined;
     const next = nextId ? await db.goals.get(nextId) : undefined;

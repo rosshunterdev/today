@@ -8,7 +8,7 @@ export type ServerRow = Record<string, unknown> & { server_updated_at: string };
 export const KEY: Record<TableName, string> = { tasks: 'id', goals: 'id', days: 'day', weeks: 'week', projects: 'id' };
 
 const FIELDS: Record<TableName, readonly string[]> = {
-  tasks: ['id', 'day', 'text', 'done', 'doneAt', 'position', 'indent', 'mark', 'notes', 'projectId', 'stage', 'stepPosition', 'createdAt', 'updatedAt', 'deleted'],
+  tasks: ['id', 'day', 'text', 'done', 'doneAt', 'position', 'indent', 'mark', 'notes', 'projectId', 'stage', 'stepPosition', 'fieldId', 'createdAt', 'updatedAt', 'deleted'],
   goals: ['id', 'week', 'text', 'notes', 'done', 'doneAt', 'position', 'createdAt', 'updatedAt', 'deleted'],
   days: ['day', 'binned', 'updatedAt'],
   weeks: ['week', 'leftoversDismissed', 'updatedAt'],

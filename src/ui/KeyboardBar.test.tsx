@@ -23,7 +23,7 @@ describe('KeyboardBar', () => {
   it('appears on a touch device while a line is being edited, and indents it', async () => {
     mockPointerCoarse(true);
     const user = userEvent.setup();
-    render(<NotebookPage day={DAY} />);
+    render(<NotebookPage page={DAY} />);
     const line = await screen.findByRole('textbox', { name: 'Task' });
     expect(toolbar()).toBeNull();
     await user.click(line);
@@ -38,7 +38,7 @@ describe('KeyboardBar', () => {
   it('indents the writing line too', async () => {
     mockPointerCoarse(true);
     const user = userEvent.setup();
-    render(<NotebookPage day={DAY} />);
+    render(<NotebookPage page={DAY} />);
     const ghost = await screen.findByRole('textbox', { name: 'New task' });
     await user.click(ghost);
     await user.click(screen.getByRole('button', { name: 'Make sub-step' }));
@@ -50,7 +50,7 @@ describe('KeyboardBar', () => {
     await db.tasks.clear();
     await addTask(DAY, { text: '# Garden' });
     const user = userEvent.setup();
-    render(<NotebookPage day={DAY} />);
+    render(<NotebookPage page={DAY} />);
     await user.click(await screen.findByRole('textbox', { name: 'Heading' }));
     await user.click(screen.getByRole('button', { name: 'Make sub-step' }));
     await new Promise((r) => setTimeout(r, 50));
@@ -60,7 +60,7 @@ describe('KeyboardBar', () => {
   it('never appears with a mouse/trackpad', async () => {
     mockPointerCoarse(false);
     const user = userEvent.setup();
-    render(<NotebookPage day={DAY} />);
+    render(<NotebookPage page={DAY} />);
     await user.click(await screen.findByRole('textbox', { name: 'Task' }));
     expect(toolbar()).toBeNull();
   });

@@ -135,7 +135,7 @@ function OpenDay({ day, today }: { day: string; today: string }) {
   const placeholder = day === today ? "what's on today?" : day === nextDay(today) ? "what's on tomorrow?" : "what's on this day?";
   return (
     <DragBoard day={day} tomorrow={nextDay(day)} week={weekOf(day)}>
-      <NotebookPage day={day} placeholder={placeholder} startFocus={false} />
+      <NotebookPage page={day} placeholder={placeholder} startFocus={false} />
       <Bin />
     </DragBoard>
   );

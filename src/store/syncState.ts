@@ -2,7 +2,8 @@ import type { Table } from 'dexie';
 import { db, type SyncFields } from './db';
 import { KEY, type LocalRow, type TableName } from '../sync/rows';
 import { positionRepairs } from '../order/repair';
-import { listAdmin, nowIso } from './tasks';
+import { listField, nowIso } from './tasks';
+import { FIELD_ID } from '../board/defaults';
 
 export type { TableName } from '../sync/rows';
 
@@ -55,7 +56,7 @@ export function repairPositions(days: string[], weeks: string[], admin = false):
       for (const m of positionRepairs(live)) await db.tasks.update(m.id, { position: m.position, updatedAt: now });
     }
     if (admin) {
-      for (const m of positionRepairs(await listAdmin())) await db.tasks.update(m.id, { position: m.position, updatedAt: now });
+      for (const m of positionRepairs(await listField(FIELD_ID.admin))) await db.tasks.update(m.id, { position: m.position, updatedAt: now });
     }
     for (const week of weeks) {
       const live = (await db.goals.where('week').equals(week).toArray()).filter((g) => !g.deleted);

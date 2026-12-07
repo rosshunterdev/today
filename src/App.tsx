@@ -93,7 +93,7 @@ export function App() {
             >
               <TodayPage>
                 <DayHeader day={today} />
-                <NotebookPage day={today} />
+                <NotebookPage page={today} />
                 {/* Keyed on the day, so the 4am turn starts a fresh, folded Tomorrow. */}
                 <TomorrowSection key={tomorrow} day={tomorrow} />
                 <PageCorner to="week" label={moreLabel} onTurn={() => turn('more')} />

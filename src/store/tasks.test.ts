@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { db } from './db';
 import { listOldPages } from './pages';
 import { makeTask } from '../test/factories';
-import { listAdmin, listDay, listBetween, addTask, updateText, setIndent, setMark, setDone, setNotes, deleteTask, moveTask, moveOnPage, restoreTask, taskToDay, binGroup, restoreGroup } from './tasks';
+import { listField, listPage, listDay, listBetween, addTask, updateText, setIndent, setMark, setDone, setNotes, deleteTask, moveTask, moveOnPage, restoreTask, taskToDay, binGroup, restoreGroup } from './tasks';
 
 const DAY = '2026-10-02';
 const texts = async () => (await listDay(DAY)).map((t) => t.text);
@@ -27,26 +27,26 @@ describe('tasks store', () => {
   it('lists Admin jobs: undated, no project, not deleted, in order', async () => {
     await addTask(DAY, { text: 'dated' });
     await db.tasks.add(makeTask({ id: 'step', day: null, projectId: 'p1', stage: 'todo', stepPosition: 'a0' }));
-    await db.tasks.add(makeTask({ id: 'gone', day: null, position: 'a0', deleted: true }));
-    await db.tasks.add(makeTask({ id: 'b', day: null, position: 'a2', text: 'second' }));
-    await db.tasks.add(makeTask({ id: 'a', day: null, position: 'a1', text: 'first', projectId: null }));
-    expect((await listAdmin()).map((t) => t.text)).toEqual(['first', 'second']);
+    await db.tasks.add(makeTask({ id: 'gone', day: null, fieldId: 'f1', position: 'a0', deleted: true }));
+    await db.tasks.add(makeTask({ id: 'b', day: null, fieldId: 'f1', position: 'a2', text: 'second' }));
+    await db.tasks.add(makeTask({ id: 'a', day: null, fieldId: 'f1', position: 'a1', text: 'first', projectId: null }));
+    expect((await listField('f1')).map((t) => t.text)).toEqual(['first', 'second']);
     expect(await texts()).toEqual(['dated']);
   });
 
   it('adds to Admin when the day is null, after the last job', async () => {
-    const one = await addTask(null, { text: 'renew rego' });
-    const two = await addTask(null, { text: 'email IRD' });
+    const one = await addTask({ field: 'f1' }, { text: 'renew rego' });
+    const two = await addTask({ field: 'f1' }, { text: 'email IRD' });
     expect(one.day).toBeNull();
     expect(two.position > one.position).toBe(true);
-    expect((await listAdmin()).map((t) => t.text)).toEqual(['renew rego', 'email IRD']);
+    expect((await listField('f1')).map((t) => t.text)).toEqual(['renew rego', 'email IRD']);
   });
 
   it('restores a binned Admin job before a job that took its place', async () => {
-    await db.tasks.add(makeTask({ id: 'binned', day: null, position: 'a1', deleted: true }));
-    await db.tasks.add(makeTask({ id: 'newer', day: null, position: 'a1' }));
+    await db.tasks.add(makeTask({ id: 'binned', day: null, fieldId: 'f1', position: 'a1', deleted: true }));
+    await db.tasks.add(makeTask({ id: 'newer', day: null, fieldId: 'f1', position: 'a1' }));
     await restoreTask('binned');
-    const rows = await listAdmin();
+    const rows = await listField('f1');
     expect(rows.map((t) => t.id)).toEqual(['binned', 'newer']);
     expect(rows[0].position).not.toBe(rows[1].position);
   });
@@ -394,5 +394,53 @@ describe('groups: review fixes', () => {
     await setDone('A', true); // the second tap lands before the page redraws
     await setDone('A', false);
     expect((await db.tasks.get('a1'))!.done).toBe(false);
+  });
+});
+
+describe('lines in a field', () => {
+  it('lists a field’s live lines in order, leaving out other fields, days, steps and binned lines', async () => {
+    await db.tasks.bulkAdd([
+      makeTask({ id: 'b', day: null, fieldId: 'f1', position: 'a2', text: 'second' }),
+      makeTask({ id: 'a', day: null, fieldId: 'f1', position: 'a1', text: 'first' }),
+      makeTask({ id: 'other', day: null, fieldId: 'f2', position: 'a0' }),
+      makeTask({ id: 'gone', day: null, fieldId: 'f1', position: 'a0', deleted: true }),
+      makeTask({ id: 'dated', day: DAY, position: 'a0' }),
+      makeTask({ id: 'step', day: null, projectId: 'p1', stage: 'todo', stepPosition: 'a0' }),
+    ]);
+    expect((await listField('f1')).map((t) => t.text)).toEqual(['first', 'second']);
+    expect((await listPage({ field: 'f1' })).map((t) => t.id)).toEqual(['a', 'b']);
+  });
+
+  it('writes a new line into a field, with no day', async () => {
+    const one = await addTask({ field: 'f1' }, { text: 'renew rego' });
+    const two = await addTask({ field: 'f1' }, { text: 'email IRD' });
+    expect(one).toMatchObject({ day: null, fieldId: 'f1' });
+    expect(two.position > one.position).toBe(true);
+    expect((await listField('f1')).map((t) => t.text)).toEqual(['renew rego', 'email IRD']);
+  });
+
+  it('a line moved from a field to a day leaves the field', async () => {
+    const job = await addTask({ field: 'f1' }, { text: 'book WOF' });
+    const moved = await taskToDay(job.id, DAY, null, null, { end: true });
+    expect(moved).toMatchObject({ day: DAY, fieldId: null, text: 'book WOF' });
+    expect(await listField('f1')).toEqual([]);
+  });
+
+  it('crosses off, bins and brings back a group inside a field', async () => {
+    const main = await addTask({ field: 'f1' }, { text: 'prepare for meeting' });
+    const detail = await addTask({ field: 'f1' }, { text: 'print agenda', indent: 1 });
+    await setDone(main.id, true);
+    expect((await listField('f1')).map((t) => t.done)).toEqual([true, true]);
+    expect(await binGroup(main.id)).toEqual([main.id, detail.id]);
+    expect(await listField('f1')).toEqual([]);
+    await restoreGroup([main.id, detail.id]);
+    expect((await listField('f1')).map((t) => t.id)).toEqual([main.id, detail.id]);
+  });
+
+  it('reorders lines inside a field', async () => {
+    const a = await addTask({ field: 'f1' }, { text: 'a' });
+    const b = await addTask({ field: 'f1' }, { text: 'b' });
+    await moveOnPage(b.id, null, a.id);
+    expect((await listField('f1')).map((t) => t.text)).toEqual(['b', 'a']);
   });
 });

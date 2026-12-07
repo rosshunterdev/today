@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useDndContext } from '@dnd-kit/core';
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { detailsOf, roles } from '../order/groups';
-import { addTask, deleteTask, listPage, setDone, setIndent, setMark, setNotes, updateText } from '../store/tasks';
+import { addTask, deleteTask, listPage, setDone, setIndent, setMark, setNotes, updateText, type Page } from '../store/tasks';
 import { nextMark } from '../marks';
 import { isHeading } from '../heading';
 import { TaskLine } from './TaskLine';
@@ -22,7 +22,7 @@ const NAMES = {
 };
 
 interface NotebookPageProps {
-  day: string | null; // null: Admin, the jobs with no day
+  page: Page; // a day, or a field (D-049)
   list?: 'today' | 'tomorrow' | 'admin';
   placeholder?: string;
   // Whether the cursor starts in the writing line. Left out, it does on mouse/trackpad devices only:
@@ -34,8 +34,9 @@ interface NotebookPageProps {
   onMoveToday?: (task: Task, button: HTMLButtonElement) => void;
 }
 
-export function NotebookPage({ day, list = 'today', placeholder = "what's on today?", startFocus, onDone, onMoveToday }: NotebookPageProps) {
-  const tasks = useLiveQuery(() => listPage(day), [day]);
+export function NotebookPage({ page, list = 'today', placeholder = "what's on today?", startFocus, onDone, onMoveToday }: NotebookPageProps) {
+  const key = typeof page === 'string' ? page : `field:${page.field}`;
+  const tasks = useLiveQuery(() => listPage(page), [key]);
   const [focusId, setFocusId] = useState<string | null>(() =>
     (startFocus ?? !window.matchMedia('(pointer: coarse)').matches) ? GHOST : null,
   );
@@ -60,7 +61,7 @@ export function NotebookPage({ day, list = 'today', placeholder = "what's on tod
       setFocusId(GHOST);
       return;
     }
-    const created = await addTask(day, { afterId: task.id, indent: task.indent });
+    const created = await addTask(page, { afterId: task.id, indent: task.indent });
     setFocusId(created.id);
   }
 
@@ -113,7 +114,7 @@ export function NotebookPage({ day, list = 'today', placeholder = "what's on tod
             onFocusHandled={clearFocus}
             onFocusChange={trackFocus(GHOST)}
             onIndent={setGhostIndent}
-            onCommit={(text) => void addTask(day, { text, indent: ghostIndent })}
+            onCommit={(text) => void addTask(page, { text, indent: ghostIndent })}
             onBackspaceEmpty={handleGhostBackspace}
           />
         </ol>

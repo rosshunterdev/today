@@ -4,7 +4,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NotebookPage } from './NotebookPage';
 import { db } from '../store/db';
-import { addTask, listAdmin, listDay } from '../store/tasks';
+import { addTask, listField, listDay } from '../store/tasks';
 import { mockPointerCoarse } from '../test/media';
 
 const DAY = '2026-10-02';
@@ -18,7 +18,7 @@ beforeEach(async () => {
 });
 
 async function renderPage() {
-  render(<NotebookPage day={DAY} />);
+  render(<NotebookPage page={DAY} />);
   await screen.findByRole('textbox', { name: 'New task' });
 }
 
@@ -121,7 +121,7 @@ describe('NotebookPage for tomorrow', () => {
   });
 
   it('names its lines apart from today’s and uses its own prompt', async () => {
-    render(<NotebookPage day={DAY} list="tomorrow" placeholder="what's on tomorrow?" startFocus={false} />);
+    render(<NotebookPage page={DAY} list="tomorrow" placeholder="what's on tomorrow?" startFocus={false} />);
     const writing = await screen.findByRole('textbox', { name: 'New tomorrow task' });
     expect(writing).toHaveAttribute('placeholder', "what's on tomorrow?");
     await addTask(DAY, { text: 'reply to Sam' });
@@ -131,7 +131,7 @@ describe('NotebookPage for tomorrow', () => {
   });
 
   it('leaves the cursor alone when startFocus is false, even with a mouse', async () => {
-    render(<NotebookPage day={DAY} list="tomorrow" startFocus={false} />);
+    render(<NotebookPage page={DAY} list="tomorrow" startFocus={false} />);
     const writing = await screen.findByRole('textbox', { name: 'New tomorrow task' });
     await new Promise((r) => setTimeout(r, 20)); // let any focus effect run
     expect(writing).not.toHaveFocus();
@@ -139,7 +139,7 @@ describe('NotebookPage for tomorrow', () => {
 
   it('takes the cursor when startFocus is true, even on a phone', async () => {
     mockPointerCoarse(true);
-    render(<NotebookPage day={DAY} list="tomorrow" startFocus />);
+    render(<NotebookPage page={DAY} list="tomorrow" startFocus />);
     const writing = await screen.findByRole('textbox', { name: 'New tomorrow task' });
     await waitFor(() => expect(writing).toHaveFocus());
   });
@@ -150,22 +150,22 @@ describe('NotebookPage as Admin', () => {
 
   it('writes jobs with no day, under its own labels and prompt', async () => {
     const user = userEvent.setup();
-    render(<NotebookPage day={null} list="admin" placeholder="anything to sort out?" />);
+    render(<NotebookPage page={{ field: 'admin' }} list="admin" placeholder="anything to sort out?" />);
     const writing = await screen.findByRole('textbox', { name: 'New job' });
     expect(writing).toHaveAttribute('placeholder', 'anything to sort out?');
     await user.click(writing);
     await user.keyboard('renew rego{Enter}');
     await waitFor(() => expect(jobs()).toHaveLength(1));
-    expect((await listAdmin()).map((t) => t.text)).toEqual(['renew rego']);
+    expect((await listField('admin')).map((t) => t.text)).toEqual(['renew rego']);
     expect(await listDay(DAY)).toEqual([]);
   });
 
   it('hands crossing off and > to the caller, with no > on a heading', async () => {
-    await addTask(null, { text: 'renew rego' });
-    await addTask(null, { text: '# car' });
+    await addTask({ field: 'admin' }, { text: 'renew rego' });
+    await addTask({ field: 'admin' }, { text: '# car' });
     const onDone = vi.fn();
     const onMoveToday = vi.fn();
-    render(<NotebookPage day={null} list="admin" onDone={onDone} onMoveToday={onMoveToday} />);
+    render(<NotebookPage page={{ field: 'admin' }} list="admin" onDone={onDone} onMoveToday={onMoveToday} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Cross off renew rego' }));
     expect(onDone).toHaveBeenCalledWith(expect.objectContaining({ text: 'renew rego' }));
     fireEvent.click(screen.getByRole('button', { name: 'Move renew rego to today' }));

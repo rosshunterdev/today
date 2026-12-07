@@ -2,7 +2,8 @@ import { db } from './db';
 import type { Task } from '../model';
 import { positionsBetween } from '../order/position';
 import { groupOf, placeBack } from '../order/groups';
-import { listAdmin, listDay, movingLines, nowIso, placeOn, releaseLeft, writeMoved } from './tasks';
+import { FIELD_ID } from '../board/defaults';
+import { listField, listDay, movingLines, nowIso, placeOn, releaseLeft, writeMoved } from './tasks';
 
 // A line moved into Admin, with its group (D-047), in one transaction (the same shape as taskToDay). A project step
 // belongs to its board, so a group holding one is refused and nothing is written.
@@ -12,7 +13,7 @@ export function taskToAdmin(id: string, prevId: string | null, nextId: string | 
     if (!line || line.deleted || line.projectId) return null;
     const { rows, kind, left } = await movingLines(line);
     if (rows.some((r) => r.projectId)) return null;
-    const first = await writeMoved(rows, null, await placeOn(null, rows, kind, prevId, nextId, opts.end ?? false));
+    const first = await writeMoved(rows, { field: FIELD_ID.admin }, await placeOn({ field: FIELD_ID.admin }, rows, kind, prevId, nextId, opts.end ?? false));
     await releaseLeft(left);
     return first;
   });
@@ -37,7 +38,7 @@ export function fileAdminDone(id: string, today: string): Promise<FiledRow[] | n
   return db.transaction('rw', db.tasks, async () => {
     const row = await db.tasks.get(id);
     if (!row || row.deleted || row.day != null || row.projectId || row.done) return null;
-    const group = groupOf(await listAdmin(), id);
+    const group = groupOf(await listField(FIELD_ID.admin), id);
     const lines = group.length > 0 ? group : [row];
     const rows = await listDay(today);
     const positions = positionsBetween(rows[rows.length - 1]?.position ?? null, null, lines.length);
@@ -47,6 +48,7 @@ export function fileAdminDone(id: string, today: string): Promise<FiledRow[] | n
         done: true,
         doneAt: t.done ? t.doneAt : now,
         day: today,
+        fieldId: null,
         position: positions[i],
         ...(lines.length === 1 ? { indent: 0 as const } : {}),
         updatedAt: now,
@@ -67,11 +69,12 @@ export function unfileAdminDone(rows: FiledRow[]): Promise<void> {
       if (row && !row.deleted) back.push(r);
     }
     if (back.length === 0) return;
-    const positions = placeBack(back.map((r) => r.position), await listAdmin());
+    const positions = placeBack(back.map((r) => r.position), await listField(FIELD_ID.admin));
     const now = nowIso();
     for (const [i, r] of back.entries()) {
       await db.tasks.update(r.id, {
         day: null,
+        fieldId: FIELD_ID.admin,
         indent: r.indent,
         ...(r.reopen ? { done: false, doneAt: null } : {}),
         position: positions[i],

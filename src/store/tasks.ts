@@ -16,14 +16,19 @@ export async function listBetween(from: string, to: string): Promise<Task[]> {
   return rows.filter((t) => !t.deleted);
 }
 
-// Admin: jobs with no day and no project. Dexie leaves null out of indexes, so this reads every row and filters.
-export async function listAdmin(): Promise<Task[]> {
-  const rows = await db.tasks.filter((t) => t.day == null && !t.projectId && !t.deleted).toArray();
-  return rows.sort(byPosition);
+// Where a line lives: a day's page, or a field (D-049). A project step with no day lives on its board instead.
+export type Page = string | { field: string };
+export const pageOf = (t: Pick<Task, 'day' | 'fieldId'>): Page => t.day ?? { field: t.fieldId ?? '' };
+const placeOf = (page: Page) => (typeof page === 'string' ? { day: page, fieldId: null } : { day: null, fieldId: page.field });
+
+// A field's lines. Dexie leaves null out of indexes, so the fieldId index holds only lines that have a field.
+export async function listField(fieldId: string): Promise<Task[]> {
+  const rows = await db.tasks.where('fieldId').equals(fieldId).toArray();
+  return rows.filter((t) => !t.deleted && t.day == null && !t.projectId).sort(byPosition);
 }
 
-// A page of lines: a day's, or Admin's when the day is null.
-export const listPage = (day: string | null): Promise<Task[]> => (day === null ? listAdmin() : listDay(day));
+// A page of lines: a day's, or a field's.
+export const listPage = (page: Page): Promise<Task[]> => (typeof page === 'string' ? listDay(page) : listField(page.field));
 
 // A free place at `position` among live lines: just before a line that already holds it.
 export function freePosition(live: Task[], position: string): string {
@@ -35,18 +40,18 @@ export function freePosition(live: Task[], position: string): string {
 // Read-then-write inside one rw transaction, so tasks added at the same moment
 // (fast typing, key repeat) queue up instead of claiming the same position.
 export function addTask(
-  day: string | null,
+  page: Page,
   opts: { afterId?: string; text?: string; indent?: 0 | 1 } = {},
 ): Promise<Task> {
   return db.transaction('rw', db.tasks, async () => {
-    const rows = await listPage(day);
+    const rows = await listPage(page);
     const i = opts.afterId ? rows.findIndex((t) => t.id === opts.afterId) : -1;
     const prev = i >= 0 ? rows[i] : rows[rows.length - 1];
     const next = i >= 0 ? rows[i + 1] : undefined;
     const now = nowIso();
     const task: Task = {
       id: crypto.randomUUID(),
-      day,
+      ...placeOf(page),
       text: opts.text ?? '',
       done: false,
       doneAt: null,
@@ -78,7 +83,7 @@ export function setDone(id: string, done: boolean): Promise<void> {
   return db.transaction('rw', db.tasks, async () => {
     const row = await db.tasks.get(id);
     if (!row) return;
-    const details = detailsOf(await listPage(row.day), id);
+    const details = detailsOf(await listPage(pageOf(row)), id);
     const stamp = nowIso();
     if (done) {
       if (row.done) return; // a second tap before the page redraws: keep the doneAt its details share
@@ -118,7 +123,7 @@ export function restoreTask(id: string): Promise<void> {
     if (!row) return;
     // A project step with no day sits only on its board: there is no page position to clash with.
     if (row.day === null && row.projectId) return patch(id, { deleted: false });
-    const live = await listPage(row.day);
+    const live = await listPage(pageOf(row));
     await patch(id, { deleted: false, position: freePosition(live, row.position) });
   });
 }
@@ -128,7 +133,7 @@ export function binGroup(id: string): Promise<string[]> {
   return db.transaction('rw', db.tasks, async () => {
     const row = await db.tasks.get(id);
     if (!row || row.deleted) return [];
-    const group = groupOf(await listPage(row.day), id);
+    const group = groupOf(await listPage(pageOf(row)), id);
     const lines = group.length > 0 ? group : [row];
     const now = nowIso();
     for (const t of lines) await db.tasks.update(t.id, { deleted: true, updatedAt: now });
@@ -144,7 +149,7 @@ export function restoreGroup(ids: string[]): Promise<void> {
       for (const r of rows) await restoreTask(r.id);
       return;
     }
-    const positions = placeBack(rows.map((r) => r.position), await listPage(rows[0].day));
+    const positions = placeBack(rows.map((r) => r.position), await listPage(pageOf(rows[0])));
     const now = nowIso();
     for (const [i, r] of rows.entries()) await db.tasks.update(r.id, { deleted: false, position: positions[i], updatedAt: now });
   });
@@ -165,7 +170,7 @@ export function moveOnPage(id: string, prevId: string | null, nextId: string | n
   return db.transaction('rw', db.tasks, async () => {
     const row = await db.tasks.get(id);
     if (!row || row.deleted) return;
-    const page = await listPage(row.day);
+    const page = await listPage(pageOf(row));
     const moving = groupOf(page, id);
     if (moving.length === 0) return;
     const ids = new Set(moving.map((t) => t.id));
@@ -188,7 +193,7 @@ export function moveOnPage(id: string, prevId: string | null, nextId: string | n
 // Crossed-off details stay where they are, a record of that day.
 // `left`: the crossed-off details staying behind.
 export async function movingLines(line: Task): Promise<{ rows: Task[]; kind: 'block' | 'detail'; left: Task[] }> {
-  const page = await listPage(line.day);
+  const page = await listPage(pageOf(line));
   const group = groupOf(page, line.id);
   if (group.length === 0) return { rows: [line], kind: (line.indent ?? 0) === 0 ? 'block' : 'detail', left: [] };
   const details = group.slice(1);
@@ -207,7 +212,7 @@ export async function releaseLeft(left: Task[]): Promise<void> {
 
 // Where moving rows land on a page: one position each, in order, and the indent the first row ends with.
 export async function placeOn(
-  day: string | null,
+  page: Page,
   rows: Task[],
   kind: 'block' | 'detail',
   prevId: string | null,
@@ -215,7 +220,7 @@ export async function placeOn(
   end: boolean,
 ): Promise<{ positions: string[]; indent: 0 | 1 | null }> {
   const ids = new Set(rows.map((t) => t.id));
-  const target = (await listPage(day)).filter((t) => !ids.has(t.id));
+  const target = (await listPage(page)).filter((t) => !ids.has(t.id));
   const land = landing(target, indexFor(target, prevId, nextId), kind, end);
   return {
     positions: positionsBetween(target[land.index - 1]?.position ?? null, target[land.index]?.position ?? null, rows.length),
@@ -226,7 +231,7 @@ export async function placeOn(
 // New rows on the target page plus soft deletes of the old ones (the same shape as taskToGoal). Moved lines arrive
 // open, keeping text, indent, mark and note. A crossed-off project step reopens at the top of To Do, as uncrossing
 // it would: it never pushes out the current Doing card.
-export async function writeMoved(rows: Task[], day: string | null, place: { positions: string[]; indent: 0 | 1 | null }): Promise<Task | null> {
+export async function writeMoved(rows: Task[], page: Page, place: { positions: string[]; indent: 0 | 1 | null }): Promise<Task | null> {
   const now = nowIso();
   let first: Task | null = null;
   for (const [i, row] of rows.entries()) {
@@ -235,7 +240,7 @@ export async function writeMoved(rows: Task[], day: string | null, place: { posi
       ...row,
       ...reopened,
       id: crypto.randomUUID(),
-      day,
+      ...placeOf(page),
       notes: row.notes ?? '',
       done: false,
       doneAt: null,

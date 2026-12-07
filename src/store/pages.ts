@@ -2,7 +2,7 @@ import { db } from './db';
 import type { Goal, Task } from '../model';
 import { byPosition, positionBetween } from '../order/position';
 import { pageLines } from '../day/pages';
-import { listPage, nowIso, releaseLeft, taskToDay } from './tasks';
+import { listPage, nowIso, pageOf, releaseLeft, taskToDay } from './tasks';
 import { detailsOf } from '../order/groups';
 
 export interface OldPage {
@@ -49,7 +49,7 @@ export function pageLineToGoal(id: string, week: string, prevId: string | null, 
     const line = await db.tasks.get(id);
     if (!line || line.deleted || line.projectId) return null;
     // Week goals have no details: a line with open details stays where it is; crossed-off ones stay behind (D-047).
-    const details = detailsOf(await listPage(line.day), id);
+    const details = detailsOf(await listPage(pageOf(line)), id);
     if (details.some((d) => !d.done)) return null;
     const prev = prevId ? await db.goals.get(prevId) : undefined;
     const next = nextId ? await db.goals.get(nextId) : undefined;

@@ -36,6 +36,7 @@ describe('codecs', () => {
       project_id: null,
       stage: null,
       step_position: null,
+      field_id: null,
       created_at: '2026-10-01T00:00:00.000Z',
       updated_at: '2026-10-01T00:00:00.000Z',
       deleted: false,
@@ -75,7 +76,7 @@ describe('codecs', () => {
   });
 
   it('round-trips a task', () => {
-    const task = makeTask({ mark: 'star', notes: 'note', done: true, doneAt: '2026-10-01T02:00:00.000Z', projectId: null, stage: null, stepPosition: null });
+    const task = makeTask({ mark: 'star', notes: 'note', done: true, doneAt: '2026-10-01T02:00:00.000Z', projectId: null, stage: null, stepPosition: null, fieldId: null });
     expect(fromServer('tasks', { ...toServer('tasks', task), server_updated_at: '2026-10-25T00:00:00+00:00' })).toEqual(task);
   });
 });
