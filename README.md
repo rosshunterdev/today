@@ -33,6 +33,7 @@ Personal project, started in October 2026 as Today, a dot-grid journal. In Novem
 - **Write line by line:** Enter for a new line, Tab / Shift+Tab for one level of sub-steps, Backspace on an empty line to delete it.
 - **Cross off with a stroke:** drag or swipe across a line to cross it off, or click its ring. Do it again to undo.
 - **Headings:** start a line with `# ` or end it with `:` to make it a heading.
+- **Groups:** a line owns the sub-steps under it. They move, bin and file together, and crossing off the line crosses them off. Return on an empty sub-step ends the group.
 - **Marks:** tap the margin to highlight a line, or mark it ! or ?.
 - **Reorder:** drag the grip on desktop, or long-press and drag on a phone.
 - **Bin:** drag a line into the bin, with five seconds to undo (Ctrl+Z works too).
