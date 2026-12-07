@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { useDroppable } from '@dnd-kit/core';
+import { useDndContext, useDroppable } from '@dnd-kit/core';
+import { detailsOf, roles } from '../order/groups';
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { binPage, pageLineToTodayEnd, type OldPage } from '../store/pages';
 import { setDone } from '../store/tasks';
@@ -29,6 +30,7 @@ export function OldPages({ pages, today }: { pages: OldPage[]; today: string }) 
   const [confirmDay, setConfirmDay] = useState<string | null>(null);
   const coarse = usePointerCoarse();
   const { setNodeRef } = useDroppable({ id: OLD_DROP_ID, data: { list: 'old' } });
+  const { active } = useDndContext();
   if (pages.length === 0) return null;
 
   return (
@@ -36,6 +38,9 @@ export function OldPages({ pages, today }: { pages: OldPage[]; today: string }) 
       {pages.map((page) => {
         const open = page.lines.filter((l) => !l.done && !isHeading(l.text)).length;
         const confirming = confirmDay === page.day;
+        // A group moves with its open details (D-047): the overlay names them, and they dim while it is lifted.
+        const pageRoles = roles(page.lines);
+        const liftedDetails = new Set(active ? detailsOf(page.lines, String(active.id)).map((l) => l.id) : []);
         // Binning can't be undone, so a page with open lines takes a second tap.
         function handleBin() {
           if (open > 0 && !confirming) setConfirmDay(page.day);
@@ -51,7 +56,7 @@ export function OldPages({ pages, today }: { pages: OldPage[]; today: string }) 
             </header>
             <SortableContext items={page.lines.map((l) => l.id)} strategy={verticalListSortingStrategy}>
               <ol className="lines">
-                {page.lines.map((line) => (
+                {page.lines.map((line, i) => (
                   <TaskLine
                     key={line.id}
                     task={line}
@@ -66,6 +71,8 @@ export function OldPages({ pages, today }: { pages: OldPage[]; today: string }) 
                     onEnter={noop}
                     onBackspaceEmpty={noop}
                     onToggleDone={() => void setDone(line.id, !line.done)}
+                    details={pageRoles[i] === 'main' ? detailsOf(page.lines, line.id).filter((l) => !l.done).map((l) => l.text) : undefined}
+                    dimmed={liftedDetails.has(line.id)}
                     onMoveToday={(button) => {
                       focusAfterMove(button);
                       void pageLineToTodayEnd(line.id, today);

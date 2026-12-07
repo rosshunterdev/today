@@ -9,7 +9,7 @@ import { neighboursAfterMove } from '../order/reorder';
 import { NotebookPage } from './NotebookPage';
 import { Bin } from './Bin';
 import { useBin } from './useBin';
-import { LineDragOverlay, useLineSensors } from './DragBoard';
+import { LineDragOverlay, liftedOf, useLineSensors, type Lifted } from './DragBoard';
 
 // Admin: jobs with no day and no project. Pulled onto today with >; crossed off, a job is filed under today.
 export function AdminView({ today }: { today: string }) {
@@ -17,14 +17,14 @@ export function AdminView({ today }: { today: string }) {
   const ids = jobs.map((t) => t.id);
   const { bin, fileDone } = useBin();
   const sensors = useLineSensors();
-  const [dragText, setDragText] = useState<string | null>(null);
+  const [lifted, setLifted] = useState<Lifted | null>(null);
 
   function handleDragStart({ active }: DragStartEvent) {
-    setDragText(String(active.data.current?.text ?? ''));
+    setLifted(liftedOf(active.data.current));
   }
 
   function handleDragEnd({ active, over }: DragEndEvent) {
-    setDragText(null);
+    setLifted(null);
     if (!over) return;
     const id = String(active.id);
     const overId = String(over.id);
@@ -42,7 +42,7 @@ export function AdminView({ today }: { today: string }) {
       collisionDetection={collide}
       onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}
-      onDragCancel={() => setDragText(null)}
+      onDragCancel={() => setLifted(null)}
     >
       <main className="page admin">
         {/* tabIndex -1: focus lands here when a job is sent to today and leaves the list. */}
@@ -72,7 +72,7 @@ export function AdminView({ today }: { today: string }) {
         />
         <Bin />
       </main>
-      <LineDragOverlay text={dragText} />
+      <LineDragOverlay lifted={lifted} />
     </DndContext>
   );
 }

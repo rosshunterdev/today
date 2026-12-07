@@ -28,13 +28,31 @@ export function useLineSensors() {
   );
 }
 
+// What a lifted line shows in the overlay: its words, and a group's details (D-047).
+export interface Lifted {
+  text: string;
+  details: string[];
+}
+
+export const liftedOf = (data: Record<string, unknown> | undefined): Lifted => ({
+  text: String(data?.text ?? ''),
+  details: (data?.details as string[] | undefined) ?? [],
+});
+
 // Drawn above everything, so a line can leave a scrolling list without being clipped.
-export function LineDragOverlay({ text }: { text: string | null }) {
+// A group shows its main line, two details and how many more.
+export function LineDragOverlay({ lifted }: { lifted: Lifted | null }) {
   return (
     <DragOverlay dropAnimation={null}>
-      {text !== null && (
+      {lifted !== null && (
         <div className="line drag-overlay">
-          <span className="line-text">{text}</span>
+          <span className="line-text">{lifted.text}</span>
+          {lifted.details.slice(0, 2).map((d, i) => (
+            <span key={i} className="drag-overlay-detail">
+              {d}
+            </span>
+          ))}
+          {lifted.details.length > 2 && <span className="drag-overlay-more">+ {lifted.details.length - 2} more</span>}
         </div>
       )}
     </DragOverlay>
@@ -48,15 +66,15 @@ export function DragBoard({ day, tomorrow, week, children }: { day: string; tomo
   const goalIds = useLiveQuery(async () => (await listWeek(week)).map((g) => g.id), [week]) ?? [];
   const oldIds = useLiveQuery(async () => (await listOldPages(day)).flatMap((p) => p.lines.map((l) => l.id)), [day]) ?? [];
   const { bin } = useBin();
-  const [dragText, setDragText] = useState<string | null>(null);
+  const [lifted, setLifted] = useState<Lifted | null>(null);
   const sensors = useLineSensors();
 
   function handleDragStart({ active }: DragStartEvent) {
-    setDragText(String(active.data.current?.text ?? ''));
+    setLifted(liftedOf(active.data.current));
   }
 
   function handleDragEnd({ active, over }: DragEndEvent) {
-    setDragText(null);
+    setLifted(null);
     const drop = resolveDrop({ today: taskIds, tomorrow: tomorrowIds, week: goalIds }, String(active.id), over ? String(over.id) : null, oldIds);
     if (drop.kind === 'bin') {
       void bin({ from: drop.from, id: drop.id, text: String(active.data.current?.text ?? '') });
@@ -88,10 +106,10 @@ export function DragBoard({ day, tomorrow, week, children }: { day: string; tomo
       collisionDetection={collide}
       onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}
-      onDragCancel={() => setDragText(null)}
+      onDragCancel={() => setLifted(null)}
     >
       {children}
-      <LineDragOverlay text={dragText} />
+      <LineDragOverlay lifted={lifted} />
     </DndContext>
   );
 }

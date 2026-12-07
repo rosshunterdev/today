@@ -35,10 +35,12 @@ export interface TaskLineProps {
   onCycleMark?: () => void;
   onNotes?: (notes: string) => void;
   onMoveToday?: (button: HTMLButtonElement) => void; // old page lines: the > that sends the line to the end of today
+  details?: string[]; // a group's main line: its details' words, carried by a drag for the overlay (D-047)
+  dimmed?: boolean; // a detail of the group being dragged
 }
 
 export function TaskLine(props: TaskLineProps) {
-  const { task, list, label = 'Task', readOnly = false, coarse, focusRequested, onFocusHandled, onFocusChange, onText, onEnter, onBackspaceEmpty, onIndent, onToggleDone, onCycleMark, onNotes, onMoveToday } = props;
+  const { task, list, label = 'Task', readOnly = false, coarse, focusRequested, onFocusHandled, onFocusChange, onText, onEnter, onBackspaceEmpty, onIndent, onToggleDone, onCycleMark, onNotes, onMoveToday, details, dimmed } = props;
   const inputRef = useRef<HTMLInputElement>(null);
   const clickOpensHeading = useRef(false);
   const measureRef = useRef<HTMLSpanElement>(null);
@@ -59,7 +61,7 @@ export function TaskLine(props: TaskLineProps) {
   const notesLabel = `Notes for ${(heading ?? text).trim() || 'line'}`;
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id: task.id,
-    data: { list, text: task.text },
+    data: { list, text: task.text, details: details ?? [] },
     // Old page lines can be picked up but nothing can be dropped onto them.
     disabled: readOnly ? { draggable: false, droppable: true } : undefined,
   });
@@ -151,6 +153,7 @@ export function TaskLine(props: TaskLineProps) {
       data-mark={heading === null ? (task.mark ?? undefined) : undefined}
       data-heading={heading !== null || undefined}
       data-dragging={isDragging}
+      data-dimmed={dimmed ? 'true' : undefined}
       style={{ transform: CSS.Transform.toString(transform), transition }}
       onPointerDown={onPointerDown}
       onTouchStart={coarse ? (listeners?.onTouchStart as TouchEventHandler<HTMLLIElement> | undefined) : undefined}
