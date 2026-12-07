@@ -398,3 +398,73 @@ describe('TaskLine in a lifted group', () => {
     expect(screen.getByRole('textbox').closest('li')).toHaveAttribute('data-dimmed', 'true');
   });
 });
+
+describe('a long line', () => {
+  const noop = () => {};
+  function renderLine(props: { text?: string; done?: boolean; star?: boolean; onText?: (t: string) => void; onEnter?: () => void } = {}) {
+    render(
+      <ol>
+        <TaskLine
+          task={{ id: 'l1', text: props.text ?? 'develop a template for GPs', done: props.done ?? false, mark: props.star ? 'star' : undefined }}
+          list="today"
+          coarse={false}
+          focusRequested={false}
+          onFocusHandled={noop}
+          onFocusChange={noop}
+          onText={props.onText ?? noop}
+          onEnter={props.onEnter ?? noop}
+          onBackspaceEmpty={noop}
+          onToggleDone={noop}
+        />
+      </ol>,
+    );
+    return screen.getByRole('textbox', { name: 'Task' });
+  }
+
+  // jsdom has no layout: pretend the words fill two rows, 200px then 120px wide, each row 40px tall.
+  // Chrome gives the space where a row breaks a box of its own, on the same row: it's no extra row.
+  function wrapOntoTwoRows() {
+    const rect = (top: number, width: number, left = 0) => ({ top, height: 24, width, left, right: left + width, bottom: top + 24, x: left, y: top });
+    return vi.spyOn(HTMLElement.prototype, 'getClientRects').mockImplementation(function (this: HTMLElement) {
+      return (this.classList.contains('measure-text') ? [rect(8, 200), rect(8, 4, 200), rect(48, 120)] : []) as unknown as DOMRectList;
+    });
+  }
+
+  it('sits in a box that can wrap onto more rows', () => {
+    expect(renderLine().tagName).toBe('TEXTAREA');
+  });
+
+  it('turns a pasted line break into a space, so it stays one line', () => {
+    const onText = vi.fn();
+    const box = renderLine({ onText });
+    fireEvent.change(box, { target: { value: 'reply to Sam\nabout the trip' } });
+    expect(onText).toHaveBeenLastCalledWith('reply to Sam about the trip');
+    expect(box).toHaveValue('reply to Sam about the trip');
+  });
+
+  it('still starts the next line on Return instead of breaking this one', async () => {
+    const user = userEvent.setup();
+    const onEnter = vi.fn();
+    const box = renderLine({ text: 'groceries', onEnter });
+    await user.click(box);
+    await user.keyboard('{Enter}');
+    expect(onEnter).toHaveBeenCalledOnce();
+    expect(box).toHaveValue('groceries');
+  });
+
+  it('is struck through on every row it fills, each as long as its words', () => {
+    const spy = wrapOntoTwoRows();
+    renderLine({ done: true });
+    const strikes = [...document.querySelectorAll<SVGElement>('.strike')];
+    expect(strikes.map((s) => s.style.width)).toEqual(['204px', '124px']);
+    expect(strikes.map((s) => s.style.top)).toEqual(['20px', '60px']); // through the middle of each row's words
+    spy.mockRestore();
+  });
+
+  it('carries a star band behind every row it fills', () => {
+    const spy = wrapOntoTwoRows();
+    renderLine({ star: true });
+    expect([...document.querySelectorAll<HTMLElement>('.star')].map((s) => s.style.width)).toEqual(['206px', '126px']);
+    spy.mockRestore();
+  });
+});

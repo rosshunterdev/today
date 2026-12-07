@@ -119,3 +119,49 @@ test('a long line never makes the page wider than the screen', async ({ page }) 
   await page.getByRole('button', { name: /^Cross off ask if/ }).click();
   expect(await overflow()).toBe(0);
 });
+
+test('a long line wraps onto more rows, shows every word, and is struck on every row', async ({ page }, testInfo) => {
+  await page.goto('/');
+  const words = 'eg we need to develop a template for GPs and it wants to have certain AI tools built in for the whole practice team';
+  await write(page, [words, 'short']);
+  await page.getByRole('heading', { level: 1 }).click();
+  const tasks = page.getByRole('textbox', { name: 'Task', exact: true });
+  const long = tasks.first();
+  await expect(long).toHaveValue(words);
+
+  const size = () =>
+    long.evaluate((el) => {
+      const row = 2.5 * parseFloat(getComputedStyle(document.documentElement).fontSize);
+      return { row, height: el.getBoundingClientRect().height, hidden: el.scrollHeight - el.clientHeight, wide: el.scrollWidth - el.clientWidth };
+    });
+  const { row, height, hidden, wide } = await size();
+  expect(height).toBeGreaterThanOrEqual(2 * row - 1); // two rows or more
+  expect(Math.abs(height / row - Math.round(height / row))).toBeLessThan(0.05); // whole rows, so the ruling keeps its rhythm
+  expect(hidden).toBeLessThanOrEqual(1); // no words scrolled out of sight
+  expect(wide).toBeLessThanOrEqual(1);
+  // A short line still takes one row.
+  expect((await tasks.nth(1).boundingBox())!.height).toBeCloseTo(row, 0);
+
+  await page.getByRole('button', { name: /^Cross off eg we need/ }).click();
+  const line = page.locator('li.line').first();
+  await expect(line).toHaveAttribute('data-done', 'true');
+  await expect(line.locator('.strike')).toHaveCount(Math.round(height / row));
+  await page.screenshot({ path: `e2e/screenshots/${testInfo.project.name}-long-line.png`, animations: 'disabled' });
+});
+
+test('a long line wraps while it is still being typed on the writing line', async ({ page }) => {
+  await page.goto('/');
+  const ghost = page.getByRole('textbox', { name: 'New task', exact: true });
+  await ghost.click();
+  await page.keyboard.type('eg we need to develop a template for GPs and it wants to have certain AI tools built in for the whole practice team');
+  const { row, height, hidden } = await ghost.evaluate((el) => ({
+    row: 2.5 * parseFloat(getComputedStyle(document.documentElement).fontSize),
+    height: el.getBoundingClientRect().height,
+    hidden: el.scrollHeight - el.clientHeight,
+  }));
+  expect(height).toBeGreaterThanOrEqual(2 * row - 1);
+  expect(hidden).toBeLessThanOrEqual(1);
+  // Written, the writing line is one row again.
+  await page.keyboard.press('Enter');
+  expect((await ghost.boundingBox())!.height).toBeCloseTo(row, 0);
+});
