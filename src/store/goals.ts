@@ -1,7 +1,7 @@
 import { db } from './db';
 import type { Goal, Task } from '../model';
 import { byPosition, positionBetween } from '../order/position';
-import { listPage, nowIso } from './tasks';
+import { listPage, nowIso, releaseLeft } from './tasks';
 import { detailsOf } from '../order/groups';
 import { copyGoalForWeek, leftoversSourceWeek } from '../day/week';
 import { isUnfinished } from '../day/leftovers';
@@ -72,8 +72,9 @@ export function taskToGoal(taskId: string, week: string, prevId: string | null, 
   return db.transaction('rw', db.tasks, db.goals, async () => {
     const task = await db.tasks.get(taskId);
     if (!task || task.deleted || task.projectId) return null;
-    // Week goals have no details: a group stays where it is (D-047).
-    if (detailsOf(await listPage(task.day), taskId).length > 0) return null;
+    // Week goals have no details: a line with open details stays where it is; crossed-off ones stay behind (D-047).
+    const details = detailsOf(await listPage(task.day), taskId);
+    if (details.some((d) => !d.done)) return null;
     const prev = prevId ? await db.goals.get(prevId) : undefined;
     const next = nextId ? await db.goals.get(nextId) : undefined;
     const now = nowIso();
@@ -91,6 +92,7 @@ export function taskToGoal(taskId: string, week: string, prevId: string | null, 
     };
     await db.goals.add(goal);
     await db.tasks.update(taskId, { deleted: true, updatedAt: now });
+    await releaseLeft(details);
     return goal;
   });
 }

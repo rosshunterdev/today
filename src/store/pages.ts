@@ -1,13 +1,15 @@
 import { db } from './db';
 import type { Goal, Task } from '../model';
-import { positionBetween } from '../order/position';
+import { byPosition, positionBetween } from '../order/position';
 import { pageLines } from '../day/pages';
-import { listPage, nowIso, taskToDay } from './tasks';
+import { listPage, nowIso, releaseLeft, taskToDay } from './tasks';
 import { detailsOf } from '../order/groups';
 
 export interface OldPage {
   day: string;
   lines: Task[];
+  // Each shown main line's details, read from the whole day rather than the lines shown (D-047).
+  groups: Record<string, Task[]>;
 }
 
 // Earlier days that still have lines unfinished at day end and haven't been binned, newest first.
@@ -27,7 +29,17 @@ export async function listOldPages(today: string): Promise<OldPage[]> {
   return [...byDay.keys()]
     .sort()
     .reverse()
-    .map((day) => ({ day, lines: pageLines(byDay.get(day)!, day) }))
+    .map((day) => {
+      const rows = byDay.get(day)!;
+      const all = rows.filter((t) => !t.deleted).sort(byPosition);
+      const lines = pageLines(rows, day);
+      const groups: Record<string, Task[]> = {};
+      for (const l of lines) {
+        const details = detailsOf(all, l.id);
+        if (details.length > 0) groups[l.id] = details;
+      }
+      return { day, lines, groups };
+    })
     .filter((p) => p.lines.length > 0);
 }
 
@@ -36,8 +48,9 @@ export function pageLineToGoal(id: string, week: string, prevId: string | null, 
   return db.transaction('rw', db.tasks, db.goals, async () => {
     const line = await db.tasks.get(id);
     if (!line || line.deleted || line.projectId) return null;
-    // Week goals have no details: a group stays where it is (D-047).
-    if (detailsOf(await listPage(line.day), id).length > 0) return null;
+    // Week goals have no details: a line with open details stays where it is; crossed-off ones stay behind (D-047).
+    const details = detailsOf(await listPage(line.day), id);
+    if (details.some((d) => !d.done)) return null;
     const prev = prevId ? await db.goals.get(prevId) : undefined;
     const next = nextId ? await db.goals.get(nextId) : undefined;
     const now = nowIso();
@@ -55,6 +68,7 @@ export function pageLineToGoal(id: string, week: string, prevId: string | null, 
     };
     await db.goals.add(goal);
     await db.tasks.update(id, { deleted: true, updatedAt: now });
+    await releaseLeft(details);
     return goal;
   });
 }

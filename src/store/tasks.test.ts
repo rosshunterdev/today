@@ -298,7 +298,7 @@ describe('groups: moving to another page', () => {
     const first = await taskToDay('A', TOMORROW, null, null);
     expect(first!.text).toBe('A');
     expect(await page(TOMORROW)).toEqual(['A', 'a1>']);
-    expect(await page(DAY)).toEqual(['a2>', 'B']);
+    expect(await page(DAY)).toEqual(['a2', 'B']); // left behind as an ordinary line
     const moved = await listDay(TOMORROW);
     expect(moved[0].position < moved[1].position).toBe(true);
   });
@@ -351,5 +351,48 @@ describe('groups: the bin', () => {
       makeTask({ id: 'a1', day: DAY, position: 'a1', indent: 1 }),
     ]);
     expect(await binGroup('a1')).toEqual(['a1']);
+  });
+});
+
+describe('groups: review fixes', () => {
+  const TOMORROW = '2026-10-03';
+  const page = async (day: string) => (await listDay(day)).map((t) => `${t.id}${t.indent ? '>' : ''}${t.done ? '✓' : ''}`);
+
+  it('crossed-off details a main line leaves behind become ordinary lines, not details of the group above', async () => {
+    await db.tasks.bulkAdd([
+      makeTask({ id: 'A', day: DAY, position: 'a0' }),
+      makeTask({ id: 'a1', day: DAY, position: 'a1', indent: 1 }),
+      makeTask({ id: 'M', day: DAY, position: 'a2' }),
+      makeTask({ id: 'm1', day: DAY, position: 'a3', indent: 1, done: true, doneAt: '2026-10-02T01:00:00.000Z' }),
+      makeTask({ id: 'm2', day: DAY, position: 'a4', indent: 1 }),
+    ]);
+    await taskToDay('M', TOMORROW, null, null);
+    expect(await page(DAY)).toEqual(['A', 'a1>', 'm1✓']);
+    expect((await db.tasks.get('m1'))!.updatedAt > '2026-10-01T00:00:00.000Z').toBe(true);
+  });
+
+  it('a binned group comes back whole even when a new line took its first place', async () => {
+    await db.tasks.bulkAdd([
+      makeTask({ id: 'X', day: DAY, position: 'a0' }),
+      makeTask({ id: 'M', day: DAY, position: 'a1' }),
+      makeTask({ id: 'm1', day: DAY, position: 'a2', indent: 1 }),
+    ]);
+    const ids = await binGroup('M');
+    const J = await addTask(DAY, { text: 'J' }); // lands after X: exactly M's old place
+    expect(J.position).toBe('a1');
+    await restoreGroup(ids);
+    expect(await page(DAY)).toEqual(['X', 'M', 'm1>', J.id]);
+  });
+
+  it('a double tap on a main line does not strand its details when it is struck again', async () => {
+    await db.tasks.bulkAdd([
+      makeTask({ id: 'A', day: DAY, position: 'a0' }),
+      makeTask({ id: 'a1', day: DAY, position: 'a1', indent: 1 }),
+    ]);
+    await setDone('A', true);
+    await new Promise((r) => setTimeout(r, 5));
+    await setDone('A', true); // the second tap lands before the page redraws
+    await setDone('A', false);
+    expect((await db.tasks.get('a1'))!.done).toBe(false);
   });
 });

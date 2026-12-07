@@ -1,4 +1,5 @@
 import { isHeading } from '../heading';
+import { positionsBetween } from './position';
 
 // A group is read from page order, never stored (D-047): a main line (indent 0) owns the indented lines
 // straight under it, up to the next main line or heading. An indented line with no main line above it
@@ -60,6 +61,17 @@ export function indexFor(lines: GroupLine[], prevId: string | null, nextId: stri
     if (i >= 0) return i;
   }
   return prevId ? lines.length : 0;
+}
+
+// Where a group goes back after an undo: its old places, unless a line has taken one of them or sits between them
+// since. Then all of its lines go together, just before that line, so an undo never splits a group (D-047).
+export function placeBack(old: string[], live: { position: string }[]): string[] {
+  const first = old[0];
+  const last = old[old.length - 1];
+  if (!live.some((t) => t.position >= first && t.position <= last)) return old;
+  const before = live.filter((t) => t.position < first).pop()?.position ?? null;
+  const after = live.find((t) => t.position >= first)?.position ?? null;
+  return positionsBetween(before, after, old.length);
 }
 
 // Where a move really lands, and the indent a lone indented line ends with (null: keep each line's own).

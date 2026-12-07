@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { db } from './db';
 import { makeTask } from '../test/factories';
-import { addTask, listAdmin, listDay } from './tasks';
+import { addTask, listAdmin, listDay, taskToDay } from './tasks';
 import { fileAdminDone, taskToAdmin, taskToAdminEnd, unfileAdminDone } from './admin';
 
 const TODAY = '2026-12-03';
@@ -149,5 +149,34 @@ describe('admin store: filing groups', () => {
     expect((await db.tasks.get('x'))!.indent).toBe(0);
     await unfileAdminDone(filed);
     expect((await db.tasks.get('x'))!.indent).toBe(1);
+  });
+});
+
+describe('admin store: review fixes', () => {
+  beforeEach(async () => {
+    await db.tasks.clear();
+  });
+
+  it('undo puts a filed group back whole even when a new job took its first place', async () => {
+    await db.tasks.bulkAdd([
+      makeTask({ id: 'X', day: null, position: 'a0', text: 'X' }),
+      makeTask({ id: 'M', day: null, position: 'a1', text: 'M' }),
+      makeTask({ id: 'm1', day: null, position: 'a2', indent: 1, text: 'm1' }),
+    ]);
+    const filed = (await fileAdminDone('M', TODAY))!;
+    const J = await addTask(null, { text: 'J' });
+    expect(J.position).toBe('a1');
+    await unfileAdminDone(filed);
+    expect((await listAdmin()).map((t) => `${t.text}${t.indent ? '>' : ''}`)).toEqual(['X', 'M', 'm1>', 'J']);
+  });
+
+  it('crossed-off details left behind in Admin become ordinary jobs', async () => {
+    await db.tasks.bulkAdd([
+      makeTask({ id: 'A', day: null, position: 'a0', text: 'A' }),
+      makeTask({ id: 'M', day: null, position: 'a1', text: 'M' }),
+      makeTask({ id: 'm1', day: null, position: 'a2', indent: 1, text: 'm1', done: true, doneAt: OLD }),
+    ]);
+    await taskToDay('M', TODAY, null, null, { end: true });
+    expect((await listAdmin()).map((t) => `${t.text}${t.indent ? '>' : ''}`)).toEqual(['A', 'm1']);
   });
 });

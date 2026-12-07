@@ -1,8 +1,8 @@
 import { db } from './db';
 import type { Task } from '../model';
 import { positionsBetween } from '../order/position';
-import { groupOf } from '../order/groups';
-import { freePosition, listAdmin, listDay, movingLines, nowIso, placeOn, writeMoved } from './tasks';
+import { groupOf, placeBack } from '../order/groups';
+import { listAdmin, listDay, movingLines, nowIso, placeOn, releaseLeft, writeMoved } from './tasks';
 
 // A line moved into Admin, with its group (D-047), in one transaction (the same shape as taskToDay). A project step
 // belongs to its board, so a group holding one is refused and nothing is written.
@@ -10,9 +10,11 @@ export function taskToAdmin(id: string, prevId: string | null, nextId: string | 
   return db.transaction('rw', db.tasks, async () => {
     const line = await db.tasks.get(id);
     if (!line || line.deleted || line.projectId) return null;
-    const { rows, kind } = await movingLines(line);
+    const { rows, kind, left } = await movingLines(line);
     if (rows.some((r) => r.projectId)) return null;
-    return writeMoved(rows, null, await placeOn(null, rows, kind, prevId, nextId, opts.end ?? false));
+    const first = await writeMoved(rows, null, await placeOn(null, rows, kind, prevId, nextId, opts.end ?? false));
+    await releaseLeft(left);
+    return first;
   });
 }
 
@@ -54,19 +56,25 @@ export function fileAdminDone(id: string, today: string): Promise<FiledRow[] | n
   });
 }
 
-// The undo for fileAdminDone: each line back in Admin at its old place (just before a job that took it meanwhile),
-// with its old indent; only the lines filing crossed off open again. A line binned meanwhile stays binned.
+// The undo for fileAdminDone: each line back in Admin at its old place, with its old indent; only the lines filing
+// crossed off open again. If a job has taken a place meanwhile, the group goes back together just before it
+// (placeBack). A line binned meanwhile stays binned.
 export function unfileAdminDone(rows: FiledRow[]): Promise<void> {
   return db.transaction('rw', db.tasks, async () => {
-    const now = nowIso();
+    const back: FiledRow[] = [];
     for (const r of rows) {
       const row = await db.tasks.get(r.id);
-      if (!row || row.deleted) continue;
+      if (row && !row.deleted) back.push(r);
+    }
+    if (back.length === 0) return;
+    const positions = placeBack(back.map((r) => r.position), await listAdmin());
+    const now = nowIso();
+    for (const [i, r] of back.entries()) {
       await db.tasks.update(r.id, {
         day: null,
         indent: r.indent,
         ...(r.reopen ? { done: false, doneAt: null } : {}),
-        position: freePosition(await listAdmin(), r.position),
+        position: positions[i],
         updatedAt: now,
       });
     }

@@ -1,7 +1,7 @@
 import { db } from './db';
 import type { Mark, Task } from '../model';
 import { byPosition, positionBetween, positionsBetween } from '../order/position';
-import { detailsOf, groupOf, indexFor, kindOf, landing, roleOf } from '../order/groups';
+import { detailsOf, groupOf, indexFor, kindOf, landing, placeBack, roleOf } from '../order/groups';
 
 export const nowIso = () => new Date().toISOString();
 
@@ -81,6 +81,7 @@ export function setDone(id: string, done: boolean): Promise<void> {
     const details = detailsOf(await listPage(row.day), id);
     const stamp = nowIso();
     if (done) {
+      if (row.done) return; // a second tap before the page redraws: keep the doneAt its details share
       await setOneDone(row, true, stamp);
       for (const d of details) if (!d.done) await setOneDone(d, true, stamp);
       return;
@@ -135,10 +136,17 @@ export function binGroup(id: string): Promise<string[]> {
   });
 }
 
-// The bin's undo: every line back where it was, in order.
+// The bin's undo: every line back where it was, in order, and together (placeBack), so a group comes back whole.
 export function restoreGroup(ids: string[]): Promise<void> {
   return db.transaction('rw', db.tasks, async () => {
-    for (const id of ids) await restoreTask(id);
+    const rows = (await Promise.all(ids.map((id) => db.tasks.get(id)))).filter((r): r is Task => r !== undefined);
+    if (rows.length <= 1) {
+      for (const r of rows) await restoreTask(r.id);
+      return;
+    }
+    const positions = placeBack(rows.map((r) => r.position), await listPage(rows[0].day));
+    const now = nowIso();
+    for (const [i, r] of rows.entries()) await db.tasks.update(r.id, { deleted: false, position: positions[i], updatedAt: now });
   });
 }
 
@@ -178,11 +186,23 @@ export function moveOnPage(id: string, prevId: string | null, nextId: string | n
 
 // The rows a move to another page takes (D-047): a main line with its open details, or the line alone.
 // Crossed-off details stay where they are, a record of that day.
-export async function movingLines(line: Task): Promise<{ rows: Task[]; kind: 'block' | 'detail' }> {
+// `left`: the crossed-off details staying behind.
+export async function movingLines(line: Task): Promise<{ rows: Task[]; kind: 'block' | 'detail'; left: Task[] }> {
   const page = await listPage(line.day);
   const group = groupOf(page, line.id);
-  if (group.length === 0) return { rows: [line], kind: (line.indent ?? 0) === 0 ? 'block' : 'detail' };
-  return { rows: [group[0], ...group.slice(1).filter((d) => !d.done)], kind: kindOf(roleOf(page, line.id)!, group.length) };
+  if (group.length === 0) return { rows: [line], kind: (line.indent ?? 0) === 0 ? 'block' : 'detail', left: [] };
+  const details = group.slice(1);
+  return {
+    rows: [group[0], ...details.filter((d) => !d.done)],
+    kind: kindOf(roleOf(page, line.id)!, group.length),
+    left: details.filter((d) => d.done),
+  };
+}
+
+// Crossed-off details whose main line has left become ordinary lines, so they don't join the group above.
+export async function releaseLeft(left: Task[]): Promise<void> {
+  const now = nowIso();
+  for (const d of left) await db.tasks.update(d.id, { indent: 0, updatedAt: now });
 }
 
 // Where moving rows land on a page: one position each, in order, and the indent the first row ends with.
@@ -238,7 +258,9 @@ export function taskToDay(id: string, day: string, prevId: string | null, nextId
   return db.transaction('rw', db.tasks, async () => {
     const line = await db.tasks.get(id);
     if (!line || line.deleted) return null;
-    const { rows, kind } = await movingLines(line);
-    return writeMoved(rows, day, await placeOn(day, rows, kind, prevId, nextId, opts.end ?? false));
+    const { rows, kind, left } = await movingLines(line);
+    const first = await writeMoved(rows, day, await placeOn(day, rows, kind, prevId, nextId, opts.end ?? false));
+    await releaseLeft(left);
+    return first;
   });
 }
