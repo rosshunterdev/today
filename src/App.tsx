@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { useDroppable } from '@dnd-kit/core';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useToday } from './ui/useToday';
@@ -22,6 +22,10 @@ import { ProjectsView } from './ui/ProjectsView';
 import { ProjectBoard } from './ui/ProjectBoard';
 import { AdminView } from './ui/AdminView';
 import { routeFromHash, type Route } from './ui/route';
+import { SplitHandle } from './ui/SplitHandle';
+import { FoldedWeek } from './ui/FoldedWeek';
+import { useWide } from './ui/useWide';
+import { getSplit, setSplit, type Split } from './store/layout';
 
 type Side = 'today' | 'more';
 
@@ -33,6 +37,10 @@ export function App() {
   const [side, setSide] = useState<Side>('today');
   const [turned, setTurned] = useState(false);
   const [route, setRoute] = useState<Route>(() => routeFromHash(window.location.hash));
+  const [split, setSplitState] = useState<Split>(getSplit);
+  const wide = useWide();
+  // Phones turn between the pages, so a week folded on a wide screen opens on a phone.
+  const folded = wide && split.folded;
 
   useEffect(() => {
     const onHash = () => setRoute(routeFromHash(window.location.hash));
@@ -46,6 +54,11 @@ export function App() {
   useEffect(() => {
     if (turned) document.getElementById(side === 'more' ? 'week-heading' : 'today-heading')?.focus();
   }, [side, turned]);
+
+  function changeSplit(next: Split) {
+    setSplitState(next);
+    setSplit(next);
+  }
 
   function turn(to: Side) {
     setSide(to);
@@ -70,7 +83,14 @@ export function App() {
         ) : (
           <DragBoard day={today} tomorrow={tomorrow} week={week}>
             {/* Wide screens show both pages side by side; phones show one side at a time. */}
-            <div className="book" data-side={side} data-turned={turned}>
+            {/* On wide screens the divider shares the width between them, and the week can fold to a strip. */}
+            <div
+              className="book"
+              data-side={side}
+              data-turned={turned}
+              data-folded={folded}
+              style={{ '--week-share': split.share } as CSSProperties}
+            >
               <TodayPage>
                 <DayHeader day={today} />
                 <NotebookPage day={today} />
@@ -78,10 +98,17 @@ export function App() {
                 <TomorrowSection key={tomorrow} day={tomorrow} />
                 <PageCorner to="week" label={moreLabel} onTurn={() => turn('more')} />
               </TodayPage>
-              <aside className="page more-page" aria-label="This week and old pages">
-                <WeekNote week={week} />
-                <OldPages pages={pages} today={today} />
-                <PageCorner to="today" label="back to today" onTurn={() => turn('today')} />
+              <SplitHandle split={{ ...split, folded }} onChange={changeSplit} controls="more-page" />
+              <aside id="more-page" className="page more-page" aria-label="This week and old pages">
+                {folded ? (
+                  <FoldedWeek onOpen={() => changeSplit({ ...split, folded: false })} />
+                ) : (
+                  <>
+                    <WeekNote week={week} />
+                    <OldPages pages={pages} today={today} />
+                    <PageCorner to="today" label="back to today" onTurn={() => turn('today')} />
+                  </>
+                )}
               </aside>
               <Bin />
               <AdminTray />

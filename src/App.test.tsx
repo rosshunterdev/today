@@ -135,3 +135,59 @@ describe('App', () => {
     expect(screen.getByRole('link', { name: 'Projects' })).toHaveAttribute('aria-current', 'page');
   });
 });
+
+function mockWide(wide: boolean) {
+  vi.spyOn(window, 'matchMedia').mockImplementation(
+    (query: string) =>
+      ({
+        matches: query === '(min-width: 64rem)' ? wide : false,
+        media: query,
+        onchange: null,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        addListener: () => {},
+        removeListener: () => {},
+        dispatchEvent: () => false,
+      }) as MediaQueryList,
+  );
+}
+
+describe('App: the split between Today and the week', () => {
+  beforeEach(() => localStorage.clear());
+  afterEach(() => vi.restoreAllMocks());
+
+  it('shares the space as last left on this device', async () => {
+    mockWide(true);
+    localStorage.setItem('today.split', JSON.stringify({ share: 0.3, folded: false }));
+    const { container } = render(<App />);
+    const book = container.querySelector('.book') as HTMLElement;
+    expect(book.style.getPropertyValue('--week-share')).toBe('0.3');
+    expect(book).toHaveAttribute('data-folded', 'false');
+    expect(screen.getByRole('separator', { name: 'Resize this week' })).toHaveAttribute('aria-valuenow', '70');
+  });
+
+  it('folds the week to a strip, and opens it again from the strip', async () => {
+    mockWide(true);
+    const user = userEvent.setup();
+    const { container } = render(<App />);
+    expect(await screen.findByRole('heading', { name: 'This week', level: 2 })).toBeInTheDocument();
+
+    fireEvent.keyDown(screen.getByRole('separator', { name: 'Resize this week' }), { key: 'Enter' });
+    expect(container.querySelector('.book')).toHaveAttribute('data-folded', 'true');
+    expect(screen.queryByRole('heading', { name: 'This week', level: 2 })).not.toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem('today.split')!).folded).toBe(true);
+
+    await user.click(screen.getByRole('button', { name: 'Open this week' }));
+    expect(container.querySelector('.book')).toHaveAttribute('data-folded', 'false');
+    expect(await screen.findByRole('heading', { name: 'This week', level: 2 })).toBeInTheDocument();
+  });
+
+  it('ignores a folded week on a phone, where the pages turn instead', async () => {
+    mockWide(false);
+    localStorage.setItem('today.split', JSON.stringify({ share: 0.3, folded: true }));
+    const { container } = render(<App />);
+    expect(container.querySelector('.book')).toHaveAttribute('data-folded', 'false');
+    expect(await screen.findByRole('heading', { name: 'This week', level: 2 })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Open this week' })).not.toBeInTheDocument();
+  });
+});
