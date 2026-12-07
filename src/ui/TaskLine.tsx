@@ -9,6 +9,33 @@ import { hasNotes } from '../day/leftovers';
 import { headingLabel } from '../heading';
 import { DragDotsIcon, PencilIcon, TickIcon } from './icons';
 
+// One row of a line's words as laid out: its middle (px from the top of the words; null when unmeasured) and its width.
+interface Row {
+  middle: number | null;
+  width: number;
+}
+
+// Where each row of the words falls, read from the hidden copy of them, so the strike and star follow the wrap.
+function measureRows(box: HTMLElement | null, words: HTMLElement | null): Row[] {
+  if (!box || !words) return [{ middle: null, width: 0 }];
+  const rects = [...words.getClientRects()];
+  if (rects.length === 0) return [{ middle: null, width: words.offsetWidth }];
+  const top = box.getBoundingClientRect().top;
+  // Boxes on the same row are one row: Chrome gives the space where a row breaks a box of its own.
+  const rows: Row[] = [];
+  let rowTop = NaN;
+  for (const r of rects) {
+    if (Math.abs(r.top - rowTop) < 1) {
+      const row = rows[rows.length - 1];
+      row.width = Math.max(row.width, r.width);
+      continue;
+    }
+    rowTop = r.top;
+    rows.push({ middle: r.top - top + r.height / 2, width: r.width });
+  }
+  return rows;
+}
+
 export interface LineItem {
   id: string;
   text: string;
@@ -41,15 +68,17 @@ export interface TaskLineProps {
 
 export function TaskLine(props: TaskLineProps) {
   const { task, list, label = 'Task', readOnly = false, coarse, focusRequested, onFocusHandled, onFocusChange, onText, onEnter, onBackspaceEmpty, onIndent, onToggleDone, onCycleMark, onNotes, onMoveToday, details, dimmed } = props;
-  const inputRef = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const clickOpensHeading = useRef(false);
   const measureRef = useRef<HTMLSpanElement>(null);
+  const measureTextRef = useRef<HTMLSpanElement>(null);
+  const inkRef = useRef<HTMLDivElement>(null);
   const [text, setText] = useState(task.text);
   // A heading is worked out from the text. Its # or : shows only while the line is being edited.
   const [editing, setEditing] = useState(false);
   const heading = headingLabel(text);
   const shown = heading !== null && !editing ? heading : text;
-  const [textWidth, setTextWidth] = useState(0);
+  const [rows, setRows] = useState<Row[]>([{ middle: null, width: 0 }]);
   const notesRef = useRef<HTMLTextAreaElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
   const [notes, setNotesText] = useState(task.notes ?? '');
@@ -102,11 +131,26 @@ export function TaskLine(props: TaskLineProps) {
     // Only on starting an edit: typing moves the caret itself.
   }, [editing]);
 
+  // A long line wraps onto more rows: the box grows to fit its words, and the strike and star follow each row.
+  // Measured again whenever the line's width changes (window, divider, indent).
   useLayoutEffect(() => {
-    setTextWidth(measureRef.current?.offsetWidth ?? 0);
-  }, [shown, task.indent]);
+    function fit() {
+      const el = inputRef.current;
+      if (el) {
+        el.style.height = '0';
+        el.style.height = `${el.scrollHeight}px`;
+      }
+      setRows(measureRows(measureRef.current, measureTextRef.current));
+    }
+    fit();
+    const ink = inkRef.current;
+    if (!ink || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(fit);
+    observer.observe(ink);
+    return () => observer.disconnect();
+  }, [shown, task.indent, heading]);
 
-  function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
+  function onKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
     if (e.key === 'Enter') {
       e.preventDefault();
       // An empty detail: Return ends the group, as in an outliner, instead of adding another empty detail (D-047).
@@ -175,7 +219,7 @@ export function TaskLine(props: TaskLineProps) {
           <DragDotsIcon />
         </button>
       )}
-      <div className="ink">
+      <div className="ink" ref={inkRef}>
         {/* The single-click way to cross off: the stroke is a gesture, and not everyone can make one. */}
         {heading === null && (
           <button
@@ -191,24 +235,37 @@ export function TaskLine(props: TaskLineProps) {
             {task.done ? <TickIcon /> : <span className="dot" />}
           </button>
         )}
-        {task.mark === 'star' && heading === null && <span className="star" style={{ width: textWidth + 6 }} aria-hidden="true" />}
-        <input
+        {task.mark === 'star' &&
+          heading === null &&
+          rows.map((row, i) => (
+            <span
+              key={i}
+              className="star"
+              style={{ width: row.width + 6, top: row.middle === null ? undefined : `calc(${row.middle}px - var(--row) * 0.3)` }}
+              aria-hidden="true"
+            />
+          ))}
+        <textarea
           ref={inputRef}
           className="line-text"
+          rows={1}
           aria-label={heading !== null ? 'Heading' : label}
           readOnly={readOnly}
           enterKeyHint="next"
           value={shown}
           onChange={(e) => {
-            setText(e.target.value);
-            onText(e.target.value);
+            // A line is one line: a pasted line break becomes a space (Return starts the next line instead).
+            const value = e.target.value.replace(/\r?\n/g, ' ');
+            setText(value);
+            onText(value);
           }}
           onKeyDown={onKeyDown}
           // A click that opens a heading places its caret on mouseup, inside the shorter label, after the effect above.
           onMouseDown={() => {
             clickOpensHeading.current = heading !== null && document.activeElement !== inputRef.current;
           }}
-          onClick={() => {
+          // On mouseup, not click: a text box whose words change under the pointer gets no click in Chrome.
+          onMouseUp={() => {
             const el = inputRef.current;
             if (!clickOpensHeading.current || !el) return;
             clickOpensHeading.current = false;
@@ -224,13 +281,25 @@ export function TaskLine(props: TaskLineProps) {
           }}
         />
         <span ref={measureRef} className="measure" aria-hidden="true">
-          {shown}
+          <span ref={measureTextRef} className="measure-text">
+            {shown}
+          </span>
         </span>
-        {task.done && heading === null && (
-          <svg className="strike" style={{ width: textWidth + 4 }} viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true">
-            <path d="M1 5.2 C30 4.6, 62 5.6, 99 4.8" pathLength={1} />
-          </svg>
-        )}
+        {task.done &&
+          heading === null &&
+          rows.map((row, i) => (
+            <svg
+              key={i}
+              className="strike"
+              // Row after row, like a pen going back to the start of the next line.
+              style={{ width: row.width + 4, top: row.middle ?? undefined, animationDelay: i > 0 ? `${i * 120}ms` : undefined }}
+              viewBox="0 0 100 10"
+              preserveAspectRatio="none"
+              aria-hidden="true"
+            >
+              <path d="M1 5.2 C30 4.6, 62 5.6, 99 4.8" pathLength={1} />
+            </svg>
+          ))}
       </div>
       {onMoveToday && (
         <button
