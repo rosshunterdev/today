@@ -374,3 +374,27 @@ describe('headings', () => {
     expect((await listDay(DAY))[0].indent).toBe(0);
   });
 });
+
+describe('TaskLine in a lifted group', () => {
+  const noop = () => {};
+  it('marks a dimmed line', () => {
+    render(
+      <ol>
+        <TaskLine
+          task={{ id: 'd1', text: 'say travel', done: false, indent: 1 }}
+          list="today"
+          dimmed
+          coarse={false}
+          focusRequested={false}
+          onFocusHandled={noop}
+          onFocusChange={noop}
+          onText={noop}
+          onEnter={noop}
+          onBackspaceEmpty={noop}
+          onToggleDone={noop}
+        />
+      </ol>,
+    );
+    expect(screen.getByRole('textbox').closest('li')).toHaveAttribute('data-dimmed', 'true');
+  });
+});

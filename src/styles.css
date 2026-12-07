@@ -812,6 +812,24 @@ body {
   cursor: grabbing;
 }
 
+/* A lifted group (D-047): its details stay put, faint, while the overlay carries them under the main line. */
+.line[data-dimmed='true'] {
+  opacity: 0.35;
+}
+
+.drag-overlay-detail,
+.drag-overlay-more {
+  flex-basis: 100%;
+  padding-left: var(--indent);
+  color: var(--secondary);
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+
+.drag-overlay:has(.drag-overlay-detail) {
+  padding-bottom: 0.375rem;
+}
+
 @media (pointer: coarse) {
   .line {
     -webkit-touch-callout: none;

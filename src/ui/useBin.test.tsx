@@ -2,13 +2,13 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { BinProvider, SLIP_MS, useBin, type BinApi, type BinnedLine } from './useBin';
-import { deleteTask, restoreTask } from '../store/tasks';
+import { binGroup, restoreGroup } from '../store/tasks';
 import { deleteGoal, restoreGoal } from '../store/goals';
 import { fileAdminDone, unfileAdminDone } from '../store/admin';
 
-vi.mock('../store/tasks', () => ({ deleteTask: vi.fn(async () => {}), restoreTask: vi.fn(async () => {}) }));
+vi.mock('../store/tasks', () => ({ binGroup: vi.fn(async (id: string) => [id]), restoreGroup: vi.fn(async () => {}) }));
 vi.mock('../store/goals', () => ({ deleteGoal: vi.fn(async () => {}), restoreGoal: vi.fn(async () => {}) }));
-vi.mock('../store/admin', () => ({ fileAdminDone: vi.fn(async () => 'a5'), unfileAdminDone: vi.fn(async () => {}) }));
+vi.mock('../store/admin', () => ({ fileAdminDone: vi.fn(async () => [{ id: 'j1', position: 'a5', indent: 0, reopen: true }]), unfileAdminDone: vi.fn(async () => {}) }));
 
 let api: BinApi;
 function Grab() {
@@ -47,16 +47,26 @@ afterEach(() => {
 describe('bin', () => {
   it('bins a today line and shows a slip with its words', async () => {
     await binLine(milk);
-    expect(deleteTask).toHaveBeenCalledWith('t1');
+    expect(binGroup).toHaveBeenCalledWith('t1');
     expect(screen.getByRole('status')).toHaveTextContent('binned “buy milk”');
+  });
+
+  it('names how many details went with a main line', async () => {
+    vi.mocked(binGroup).mockResolvedValueOnce(['t1', 'd1', 'd2']);
+    await binLine({ from: 'today', id: 't1', text: 'Reply to Y' });
+    expect(slip()).toHaveTextContent('binned “Reply to Y” + 2');
+    await act(async () => {
+      fireEvent.click(undoButton()!);
+    });
+    expect(restoreGroup).toHaveBeenCalledWith(['t1', 'd1', 'd2']);
   });
 
   it('throws a week goal away from the goals table, and an old line from the tasks table', async () => {
     await binLine({ from: 'week', id: 'g1', text: 'run 3x' });
     expect(deleteGoal).toHaveBeenCalledWith('g1');
-    expect(deleteTask).not.toHaveBeenCalled();
+    expect(binGroup).not.toHaveBeenCalled();
     await binLine({ from: 'old', id: 'o1', text: 'call bank' });
-    expect(deleteTask).toHaveBeenCalledWith('o1');
+    expect(binGroup).toHaveBeenCalledWith('o1');
   });
 
   it('names a line with no words "a line"', async () => {
@@ -97,8 +107,8 @@ describe('bin', () => {
     await binLine({ from: 'today', id: 't2', text: 'call bank' });
     expect(screen.getByRole('status')).toHaveTextContent('binned “call bank”');
     fireEvent.click(undoButton()!);
-    expect(restoreTask).toHaveBeenCalledTimes(1);
-    expect(restoreTask).toHaveBeenCalledWith('t2');
+    expect(restoreGroup).toHaveBeenCalledTimes(1);
+    expect(restoreGroup).toHaveBeenCalledWith(['t2']);
     expect(undoButton()).toBeNull();
   });
 
@@ -106,22 +116,22 @@ describe('bin', () => {
     await binLine({ from: 'week', id: 'g1', text: 'run 3x' });
     fireEvent.click(undoButton()!);
     expect(restoreGoal).toHaveBeenCalledWith('g1');
-    expect(restoreTask).not.toHaveBeenCalled();
+    expect(restoreGroup).not.toHaveBeenCalled();
   });
 
   it('Ctrl+Z or ⌘Z undoes the bin while the slip shows, and is left alone once it has gone', async () => {
     await binLine(milk);
     expect(fireEvent.keyDown(window, { key: 'z', ctrlKey: true })).toBe(false); // the browser's undo is stopped
-    expect(restoreTask).toHaveBeenCalledWith('t1');
+    expect(restoreGroup).toHaveBeenCalledWith(['t1']);
 
     await binLine(milk);
     fireEvent.keyDown(window, { key: 'z', metaKey: true });
-    expect(restoreTask).toHaveBeenCalledTimes(2);
+    expect(restoreGroup).toHaveBeenCalledTimes(2);
 
     await binLine(milk);
     later(SLIP_MS);
     expect(fireEvent.keyDown(window, { key: 'z', ctrlKey: true })).toBe(true); // typing undo still works
-    expect(restoreTask).toHaveBeenCalledTimes(2);
+    expect(restoreGroup).toHaveBeenCalledTimes(2);
   });
 
   it('starts the count afresh for the next bin after an undo from the slip', async () => {
@@ -149,8 +159,17 @@ describe('filing a done job', () => {
     await act(async () => {
       fireEvent.click(undoButton()!);
     });
-    expect(unfileAdminDone).toHaveBeenCalledWith('j1', 'a5');
-    expect(restoreTask).not.toHaveBeenCalled();
+    expect(unfileAdminDone).toHaveBeenCalledWith([{ id: 'j1', position: 'a5', indent: 0, reopen: true }]);
+    expect(restoreGroup).not.toHaveBeenCalled();
+  });
+
+  it('names how many details were filed with a job', async () => {
+    vi.mocked(fileAdminDone).mockResolvedValueOnce([
+      { id: 'j1', position: 'a5', indent: 0, reopen: true },
+      { id: 'd1', position: 'a6', indent: 1, reopen: true },
+    ]);
+    await file();
+    expect(screen.getByRole('status')).toHaveTextContent('done “renew rego” + 1');
   });
 
   it('shows no slip when the store refused to file', async () => {

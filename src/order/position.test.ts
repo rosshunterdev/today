@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { positionBetween, byPosition } from './position';
+import { positionBetween, positionsBetween, byPosition } from './position';
 
 describe('positionBetween', () => {
   it('creates a first position', () => {
@@ -25,5 +25,14 @@ describe('positionBetween', () => {
     expect(new Set(made).size).toBe(50);
     const sorted = [...made].map((position) => ({ position })).sort(byPosition).map((p) => p.position);
     expect(sorted).toEqual(made);
+  });
+});
+
+describe('positionsBetween', () => {
+  it('gives n increasing keys between two others', () => {
+    const keys = positionsBetween('a0', 'a1', 3);
+    expect(keys).toHaveLength(3);
+    expect(['a0', ...keys, 'a1']).toEqual([...['a0', ...keys, 'a1']].sort());
+    expect(positionsBetween(null, null, 2)).toHaveLength(2);
   });
 });

@@ -12,7 +12,7 @@ import {
   type DragStartEvent,
 } from '@dnd-kit/core';
 import { sortableKeyboardCoordinates } from '@dnd-kit/sortable';
-import { listDay, moveTask, taskToDay } from '../store/tasks';
+import { listDay, moveOnPage, taskToDay } from '../store/tasks';
 import { goalToTask, listWeek, moveGoal, taskToGoal } from '../store/goals';
 import { listOldPages, pageLineToGoal } from '../store/pages';
 import { collide, resolveDrop } from '../order/drop';
@@ -28,13 +28,31 @@ export function useLineSensors() {
   );
 }
 
+// What a lifted line shows in the overlay: its words, and a group's details (D-047).
+export interface Lifted {
+  text: string;
+  details: string[];
+}
+
+export const liftedOf = (data: Record<string, unknown> | undefined): Lifted => ({
+  text: String(data?.text ?? ''),
+  details: (data?.details as string[] | undefined) ?? [],
+});
+
 // Drawn above everything, so a line can leave a scrolling list without being clipped.
-export function LineDragOverlay({ text }: { text: string | null }) {
+// A group shows its main line, two details and how many more.
+export function LineDragOverlay({ lifted }: { lifted: Lifted | null }) {
   return (
     <DragOverlay dropAnimation={null}>
-      {text !== null && (
+      {lifted !== null && (
         <div className="line drag-overlay">
-          <span className="line-text">{text}</span>
+          <span className="line-text">{lifted.text}</span>
+          {lifted.details.slice(0, 2).map((d, i) => (
+            <span key={i} className="drag-overlay-detail">
+              {d}
+            </span>
+          ))}
+          {lifted.details.length > 2 && <span className="drag-overlay-more">+ {lifted.details.length - 2} more</span>}
         </div>
       )}
     </DragOverlay>
@@ -48,15 +66,15 @@ export function DragBoard({ day, tomorrow, week, children }: { day: string; tomo
   const goalIds = useLiveQuery(async () => (await listWeek(week)).map((g) => g.id), [week]) ?? [];
   const oldIds = useLiveQuery(async () => (await listOldPages(day)).flatMap((p) => p.lines.map((l) => l.id)), [day]) ?? [];
   const { bin } = useBin();
-  const [dragText, setDragText] = useState<string | null>(null);
+  const [lifted, setLifted] = useState<Lifted | null>(null);
   const sensors = useLineSensors();
 
   function handleDragStart({ active }: DragStartEvent) {
-    setDragText(String(active.data.current?.text ?? ''));
+    setLifted(liftedOf(active.data.current));
   }
 
   function handleDragEnd({ active, over }: DragEndEvent) {
-    setDragText(null);
+    setLifted(null);
     const drop = resolveDrop({ today: taskIds, tomorrow: tomorrowIds, week: goalIds }, String(active.id), over ? String(over.id) : null, oldIds);
     if (drop.kind === 'bin') {
       void bin({ from: drop.from, id: drop.id, text: String(active.data.current?.text ?? '') });
@@ -64,7 +82,7 @@ export function DragBoard({ day, tomorrow, week, children }: { day: string; tomo
       // A project step is refused by the store (nothing written), so it snaps back to where it was.
       void taskToAdminEnd(drop.id);
     } else if (drop.kind === 'reorder') {
-      void (drop.list === 'week' ? moveGoal : moveTask)(drop.id, drop.prevId, drop.nextId);
+      void (drop.list === 'week' ? moveGoal : moveOnPage)(drop.id, drop.prevId, drop.nextId);
     } else if (drop.kind === 'transfer') {
       const { from, to, id, prevId, nextId } = drop;
       if (to === 'week') {
@@ -72,8 +90,12 @@ export function DragBoard({ day, tomorrow, week, children }: { day: string; tomo
         void (from === 'old' ? pageLineToGoal : taskToGoal)(id, week, prevId, nextId);
       } else {
         // Today and Tomorrow are both days of tasks: a goal becomes a task there, any other line moves day.
+        // Dropped on the list or a corner rather than on a line, it goes to the end, where a lone detail stands alone.
         const target = to === 'today' ? day : tomorrow;
-        void (from === 'week' ? goalToTask : taskToDay)(id, target, prevId, nextId);
+        const overId = over ? String(over.id) : '';
+        const end = !taskIds.includes(overId) && !tomorrowIds.includes(overId);
+        if (from === 'week') void goalToTask(id, target, prevId, nextId);
+        else void taskToDay(id, target, prevId, nextId, { end });
       }
     }
   }
@@ -84,10 +106,10 @@ export function DragBoard({ day, tomorrow, week, children }: { day: string; tomo
       collisionDetection={collide}
       onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}
-      onDragCancel={() => setDragText(null)}
+      onDragCancel={() => setLifted(null)}
     >
       {children}
-      <LineDragOverlay text={dragText} />
+      <LineDragOverlay lifted={lifted} />
     </DndContext>
   );
 }

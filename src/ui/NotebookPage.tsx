@@ -1,6 +1,8 @@
 import { useCallback, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
+import { useDndContext } from '@dnd-kit/core';
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import { detailsOf, roles } from '../order/groups';
 import { addTask, deleteTask, listPage, setDone, setIndent, setMark, setNotes, updateText } from '../store/tasks';
 import { nextMark } from '../marks';
 import { isHeading } from '../heading';
@@ -41,8 +43,13 @@ export function NotebookPage({ day, list = 'today', placeholder = "what's on tod
   const [ghostIndent, setGhostIndent] = useState<0 | 1>(0);
   const clearFocus = useCallback(() => setFocusId(null), []);
   const coarse = usePointerCoarse();
+  const { active } = useDndContext();
 
   if (!tasks) return null;
+
+  // A group's main line carries its details' words for the drag overlay; while it is lifted, they dim in place.
+  const lineRoles = roles(tasks);
+  const liftedDetails = new Set(active ? detailsOf(tasks, String(active.id)).map((t) => t.id) : []);
 
   const trackFocus = (id: string) => (focused: boolean) =>
     setActiveId((current) => (focused ? id : current === id ? null : current));
@@ -93,7 +100,9 @@ export function NotebookPage({ day, list = 'today', placeholder = "what's on tod
               onToggleDone={() => (onDone ? onDone(task) : void setDone(task.id, !task.done))}
               onCycleMark={() => void setMark(task.id, nextMark(task.mark))}
               onNotes={(notes) => void setNotes(task.id, notes)}
-              onMoveToday={onMoveToday && !isHeading(task.text) ? (button) => onMoveToday(task, button) : undefined}
+              onMoveToday={onMoveToday && !isHeading(task.text) && !task.done ? (button) => onMoveToday(task, button) : undefined}
+              details={lineRoles[i] === 'main' ? detailsOf(tasks, task.id).map((t) => t.text) : undefined}
+              dimmed={liftedDetails.has(task.id)}
             />
           ))}
           <GhostLine

@@ -175,3 +175,20 @@ describe('week leftovers', () => {
     expect(await findWeekLeftovers(NEXT)).toBeNull();
   });
 });
+
+describe('groups and the week', () => {
+  beforeEach(async () => {
+    await db.tasks.clear();
+    await db.goals.clear();
+  });
+
+  it('refuses a main line with details, and still takes a lone line', async () => {
+    await db.tasks.bulkAdd([
+      makeTask({ id: 'A', day: DAY, position: 'a0' }),
+      makeTask({ id: 'a1', day: DAY, position: 'a1', indent: 1 }),
+      makeTask({ id: 'B', day: DAY, position: 'a2' }),
+    ]);
+    expect(await taskToGoal('A', WEEK, null, null)).toBeNull();
+    expect(await taskToGoal('B', WEEK, null, null)).not.toBeNull();
+  });
+});

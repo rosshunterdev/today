@@ -1,12 +1,15 @@
 import { db } from './db';
 import type { Goal, Task } from '../model';
-import { positionBetween } from '../order/position';
+import { byPosition, positionBetween } from '../order/position';
 import { pageLines } from '../day/pages';
-import { listDay, nowIso, taskToDay } from './tasks';
+import { listPage, nowIso, releaseLeft, taskToDay } from './tasks';
+import { detailsOf } from '../order/groups';
 
 export interface OldPage {
   day: string;
   lines: Task[];
+  // Each shown main line's details, read from the whole day rather than the lines shown (D-047).
+  groups: Record<string, Task[]>;
 }
 
 // Earlier days that still have lines unfinished at day end and haven't been binned, newest first.
@@ -26,7 +29,17 @@ export async function listOldPages(today: string): Promise<OldPage[]> {
   return [...byDay.keys()]
     .sort()
     .reverse()
-    .map((day) => ({ day, lines: pageLines(byDay.get(day)!, day) }))
+    .map((day) => {
+      const rows = byDay.get(day)!;
+      const all = rows.filter((t) => !t.deleted).sort(byPosition);
+      const lines = pageLines(rows, day);
+      const groups: Record<string, Task[]> = {};
+      for (const l of lines) {
+        const details = detailsOf(all, l.id);
+        if (details.length > 0) groups[l.id] = details;
+      }
+      return { day, lines, groups };
+    })
     .filter((p) => p.lines.length > 0);
 }
 
@@ -35,6 +48,9 @@ export function pageLineToGoal(id: string, week: string, prevId: string | null, 
   return db.transaction('rw', db.tasks, db.goals, async () => {
     const line = await db.tasks.get(id);
     if (!line || line.deleted || line.projectId) return null;
+    // Week goals have no details: a line with open details stays where it is; crossed-off ones stay behind (D-047).
+    const details = detailsOf(await listPage(line.day), id);
+    if (details.some((d) => !d.done)) return null;
     const prev = prevId ? await db.goals.get(prevId) : undefined;
     const next = nextId ? await db.goals.get(nextId) : undefined;
     const now = nowIso();
@@ -52,19 +68,15 @@ export function pageLineToGoal(id: string, week: string, prevId: string | null, 
     };
     await db.goals.add(goal);
     await db.tasks.update(id, { deleted: true, updatedAt: now });
+    await releaseLeft(details);
     return goal;
   });
 }
 
-// The > on an old line: the same move as dropping it at the end of today.
-// Read and move in one rw transaction (taskToDay joins it), so fast taps on two lines queue up
-// instead of both claiming the slot after the same last line.
-export function pageLineToTodayEnd(id: string, today: string): Promise<Task | null> {
-  return db.transaction('rw', db.tasks, async () => {
-    const rows = await listDay(today);
-    return taskToDay(id, today, rows[rows.length - 1]?.id ?? null, null);
-  });
-}
+// The > on an old line: the same move as dropping it at the end of today, with its group, where a lone detail
+// stands alone. taskToDay reads and moves in one rw transaction, so fast taps on two lines queue up instead of
+// both claiming the slot after the same last line.
+export const pageLineToTodayEnd = (id: string, today: string): Promise<Task | null> => taskToDay(id, today, null, null, { end: true });
 
 export function binPage(day: string): Promise<void> {
   return db.transaction('rw', db.tasks, db.days, async () => {

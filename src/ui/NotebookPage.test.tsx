@@ -173,3 +173,28 @@ describe('NotebookPage as Admin', () => {
     expect(screen.queryByRole('button', { name: 'Move car to today' })).not.toBeInTheDocument();
   });
 });
+
+describe('writing a group', () => {
+  it('Return on an empty indented writing line takes it back out, so a group is written without ⇤', async () => {
+    const user = userEvent.setup();
+    await renderPage();
+    await user.click(ghost());
+    await user.keyboard('Reply to Y{Enter}{Tab}say travel{Enter}say remote{Enter}{Enter}next thing{Enter}');
+    await waitFor(() => expect(lines()).toHaveLength(4));
+    expect(lines().map((l) => (l as HTMLInputElement).value)).toEqual(['Reply to Y', 'say travel', 'say remote', 'next thing']);
+    expect([0, 1, 2, 3].map((i) => li(i).getAttribute('data-indent'))).toEqual(['0', '1', '1', '0']);
+  });
+
+  it('Return on an empty detail line un-indents it instead of adding another', async () => {
+    const user = userEvent.setup();
+    await addTask(DAY, { text: 'Reply to Y' });
+    await addTask(DAY, { text: '', indent: 1 });
+    await addTask(DAY, { text: 'after' });
+    await renderPage();
+    await waitFor(() => expect(lines()).toHaveLength(3));
+    await user.click(lines()[1]);
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(li(1)).toHaveAttribute('data-indent', '0'));
+    expect(lines()).toHaveLength(3);
+  });
+});
