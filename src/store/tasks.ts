@@ -1,6 +1,7 @@
 import { db } from './db';
 import type { Mark, Task } from '../model';
 import { byPosition, positionBetween } from '../order/position';
+import { detailsOf } from '../order/groups';
 
 export const nowIso = () => new Date().toISOString();
 
@@ -70,15 +71,33 @@ export const updateText = (id: string, text: string) => patch(id, { text });
 export const setIndent = (id: string, indent: 0 | 1) => patch(id, { indent });
 export const setMark = (id: string, mark: Mark) => patch(id, { mark });
 export const setNotes = (id: string, notes: string) => patch(id, { notes });
+// Crossing off a main line crosses off its open details too, all with one doneAt. Striking it again reopens the
+// details that share its doneAt (the ones that stroke closed); details ticked on their own keep theirs (D-047).
 // Uncrossing a project step puts it back at the top of To Do: it never pushes out the current Doing card.
 export function setDone(id: string, done: boolean): Promise<void> {
   return db.transaction('rw', db.tasks, async () => {
     const row = await db.tasks.get(id);
     if (!row) return;
-    if (done || !row.projectId) return patch(id, { done, doneAt: done ? nowIso() : null });
-    if (!row.done) return; // an open step is not uncrossed: a Doing card stays Doing
-    await patch(id, { done: false, doneAt: null, stage: 'todo', stepPosition: await topOfTodo(row.projectId, id) });
+    const details = detailsOf(await listPage(row.day), id);
+    const stamp = nowIso();
+    if (done) {
+      await setOneDone(row, true, stamp);
+      for (const d of details) if (!d.done) await setOneDone(d, true, stamp);
+      return;
+    }
+    const closed = row.done && row.doneAt !== null ? details.filter((d) => d.done && d.doneAt === row.doneAt) : [];
+    await setOneDone(row, false, stamp);
+    for (const d of closed) await setOneDone(d, false, stamp);
   });
+}
+
+async function setOneDone(row: Task, done: boolean, stamp: string): Promise<void> {
+  if (done || !row.projectId) {
+    await db.tasks.update(row.id, { done, doneAt: done ? stamp : null, updatedAt: stamp });
+    return;
+  }
+  if (!row.done) return; // an open step is not uncrossed: a Doing card stays Doing
+  await db.tasks.update(row.id, { done: false, doneAt: null, stage: 'todo', stepPosition: await topOfTodo(row.projectId, row.id), updatedAt: stamp });
 }
 
 // A place above every open To Do card of a project (leaving out one step, the one being placed).

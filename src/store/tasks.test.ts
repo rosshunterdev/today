@@ -184,3 +184,51 @@ describe('taskToDay', () => {
     expect(await listDay(TOMORROW)).toHaveLength(1);
   });
 });
+
+describe('groups: crossing off', () => {
+  async function group() {
+    await db.tasks.bulkAdd([
+      makeTask({ id: 'A', day: DAY, position: 'a0', text: 'Reply to Y' }),
+      makeTask({ id: 'a1', day: DAY, position: 'a1', indent: 1, text: 'travel' }),
+      makeTask({ id: 'a2', day: DAY, position: 'a2', indent: 1, text: 'remote' }),
+      makeTask({ id: 'B', day: DAY, position: 'a3', text: 'next' }),
+    ]);
+  }
+  const done = async (id: string) => (await db.tasks.get(id))!;
+
+  it('crosses off a main line and its open details with one doneAt', async () => {
+    await group();
+    await setDone('A', true);
+    const [A, a1, a2, B] = await Promise.all(['A', 'a1', 'a2', 'B'].map(done));
+    expect([A.done, a1.done, a2.done, B.done]).toEqual([true, true, true, false]);
+    expect(a1.doneAt).toBe(A.doneAt);
+    expect(a2.doneAt).toBe(A.doneAt);
+  });
+
+  it('crosses off a detail alone', async () => {
+    await group();
+    await setDone('a1', true);
+    expect((await done('A')).done).toBe(false);
+    expect((await done('a2')).done).toBe(false);
+  });
+
+  it('re-striking reopens what the stroke closed, not details ticked on their own', async () => {
+    await group();
+    await db.tasks.update('a1', { done: true, doneAt: '2026-10-02T01:00:00.000Z' });
+    await setDone('A', true);
+    expect((await done('a2')).done).toBe(true);
+    await setDone('A', false);
+    expect((await done('A')).done).toBe(false);
+    expect((await done('a2')).done).toBe(false);
+    expect(await done('a1')).toMatchObject({ done: true, doneAt: '2026-10-02T01:00:00.000Z' });
+  });
+
+  it('still reopens a detail that was edited after the stroke', async () => {
+    await group();
+    await setDone('A', true);
+    expect((await done('a2')).done).toBe(true);
+    await updateText('a2', 'say open to remote');
+    await setDone('A', false);
+    expect((await done('a2')).done).toBe(false);
+  });
+});
