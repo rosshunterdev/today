@@ -499,8 +499,14 @@ body {
   color: var(--faint);
 }
 
+/* Measures the text for the strike. Capped at the line's width, like the text itself: unwrapped, it widened the whole page
+   on a phone, so the page slid sideways and the keyboard bar stopped taking taps. */
 .measure {
   position: absolute;
+  top: 0;
+  left: 0;
+  max-width: 100%;
+  overflow: hidden;
   visibility: hidden;
   white-space: pre;
   pointer-events: none;
