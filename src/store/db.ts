@@ -113,16 +113,23 @@ db.version(6)
     fields: 'id, updatedAt, dirty',
   })
   .upgrade(async (tx) => {
-    const now = new Date().toISOString();
     const dirty = (f: Field) => ({ ...f, dirty: 1 as const, syncedAt: null });
     // Seeds carry the epoch, not now: every device makes the same rows, and one that seeds last must not overwrite
     // an edit (a renamed Admin) that another device already pushed. They stay dirty, so they go up if the server has none.
     await tx.table('fields').bulkPut([dirty(coreField('today', EPOCH)), dirty(coreField('week', EPOCH))]);
     const tasks = tx.table('tasks');
-    const isLoose = (t: Task) => t.day == null && !t.projectId && !t.fieldId;
+    // Deleted rows stay as they are: a tombstone has nothing to show in a field, and re-stamping it would push it again.
+    const isLoose = (t: Task) => !t.deleted && t.day == null && !t.projectId && !t.fieldId;
     if ((await tasks.filter(isLoose).count()) > 0) {
       await tx.table('fields').put(dirty(coreField('admin', EPOCH)));
-      await tasks.filter(isLoose).modify({ fieldId: 'admin', updatedAt: now, dirty: 1 });
+      // Stamp each job one millisecond after its own last write, not now. The watermark reset below pulls every task
+      // again, and a "now" stamp would beat a copy another device crossed off or moved since, bringing the job back.
+      // Just after its own write, an unchanged server copy still loses (so field_id goes up) and any real edit wins.
+      await tasks.filter(isLoose).modify((t: Task & { dirty?: 1 }) => {
+        t.fieldId = 'admin';
+        t.updatedAt = new Date(Date.parse(t.updatedAt) + 1).toISOString();
+        t.dirty = 1;
+      });
     }
     await tx.table('meta').delete('pulled:tasks'); // watermarkKey('tasks') in syncState.ts
   });

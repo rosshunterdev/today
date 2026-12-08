@@ -137,6 +137,33 @@ describe('syncOnce', () => {
     expect(remote.rows.fields.get('admin')).toMatchObject({ title: 'Admin', kind: 'lines' });
   });
 
+  // The v6 upgrade moves a job into Admin and forgets the tasks watermark. This reproduces its effect on one row.
+  async function upgradeMove(id: string, oldAt: string) {
+    await db.tasks.update(id, { fieldId: 'admin', updatedAt: new Date(Date.parse(oldAt) + 1).toISOString() });
+    await db.meta.delete('pulled:tasks');
+  }
+  const BEFORE = '2026-11-01T00:00:00.000Z';
+
+  it('after the v6 upgrade, a job another device changed later keeps that change', async () => {
+    const job = makeTask({ id: 'job', day: null, text: 'renew rego', updatedAt: BEFORE });
+    await db.tasks.put({ ...job, syncedAt: BEFORE });
+    remote.seed('tasks', toServer('tasks', { ...job, done: true, doneAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z' }));
+    await upgradeMove('job', BEFORE);
+    await syncOnce(remote);
+    expect(await db.tasks.get('job')).toMatchObject({ done: true, dirty: 0 });
+    expect(remote.rows.tasks.get('job')).toMatchObject({ done: true });
+  });
+
+  it('after the v6 upgrade, an unchanged server copy is overwritten so its field reaches the server', async () => {
+    const job = makeTask({ id: 'job', day: null, text: 'renew rego', updatedAt: BEFORE });
+    await db.tasks.put({ ...job, syncedAt: BEFORE });
+    remote.seed('tasks', { ...toServer('tasks', job), field_id: null });
+    await upgradeMove('job', BEFORE);
+    await syncOnce(remote);
+    expect(remote.rows.tasks.get('job')).toMatchObject({ field_id: 'admin' });
+    expect(await db.tasks.get('job')).toMatchObject({ fieldId: 'admin', dirty: 0 });
+  });
+
   // Device A's new field and its line can land between B's fields pull and B's tasks pull.
   it('a real field row pulled after a stand-in replaces it, title and layout kept', async () => {
     remote.seed('tasks', toServer('tasks', makeTask({ id: 'l1', day: null, fieldId: 'support' })));

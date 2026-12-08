@@ -136,7 +136,8 @@ describe('schema v6 upgrade', () => {
     expect(await db.fields.get('admin')).toMatchObject({ kind: 'lines', title: 'Admin', layout: { x: 7, y: 8, w: 5, h: 8 }, dirty: 1, updatedAt: EPOCH });
     const job = await db.tasks.get('job');
     expect(job).toMatchObject({ fieldId: 'admin', dirty: 1 });
-    expect(job!.updatedAt > OLD).toBe(true);
+    // Just after its own last write, not now: a copy another device changed since then must still win the next sync.
+    expect(job!.updatedAt).toBe('2026-10-01T00:00:00.001Z');
     expect((await db.tasks.get('step'))!.fieldId).toBeUndefined();
     expect((await db.tasks.get('dated'))!.fieldId).toBeUndefined();
     // Every task is pulled once more, in case an older version stored some without their field.
@@ -148,6 +149,17 @@ describe('schema v6 upgrade', () => {
     await seedV5([makeTask({ id: 'step', day: null, projectId: 'p1', stage: 'todo', stepPosition: 'a0' })]);
     const { db } = await import('./db');
     expect((await db.fields.toArray()).map((f) => f.id).sort()).toEqual(['today', 'week']);
+    db.close();
+  });
+
+  // A device whose only undated rows are tombstones has no Admin jobs to move, and a tombstone is never re-stamped.
+  it('makes no Admin field and leaves tombstones alone when every undated line is deleted', async () => {
+    await seedV5([makeTask({ id: 'gone', day: null, deleted: true })]);
+    const { db } = await import('./db');
+    expect((await db.fields.toArray()).map((f) => f.id).sort()).toEqual(['today', 'week']);
+    const gone = await db.tasks.get('gone');
+    expect(gone!.fieldId).toBeUndefined();
+    expect(gone!.updatedAt).toBe(OLD);
     db.close();
   });
 
