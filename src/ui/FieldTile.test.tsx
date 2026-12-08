@@ -74,6 +74,23 @@ describe('FieldTiles', () => {
     expect((await listField('support')).map((t) => t.text)).toEqual(['roster']);
   });
 
+  it('moves focus into the menu when it opens, and Escape closes it and returns focus to the button', async () => {
+    const user = userEvent.setup();
+    renderTiles();
+    const button = await screen.findByRole('button', { name: 'Support work options' });
+    await user.click(button);
+    expect(screen.getByRole('menuitem', { name: 'Delete field' })).toHaveFocus();
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(button).toHaveFocus();
+    // Escape also works while focus is still on the button, for a menu opened and left there.
+    await user.click(button);
+    button.focus();
+    fireEvent.keyDown(button, { key: 'Escape' });
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(button).toHaveFocus();
+  });
+
   it('adds an untitled field with its title ready to type', async () => {
     const user = userEvent.setup();
     renderTiles();

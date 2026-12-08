@@ -1,4 +1,4 @@
-import { useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useDroppable } from '@dnd-kit/core';
 import type { Field } from '../model';
@@ -20,6 +20,12 @@ export function FieldTile({ field, today, focusTitle = false }: { field: Field; 
   const { setNodeRef } = useDroppable({ id: listDropId(list), data: { list } });
   const title = useSyncedText(field.title, (next) => void renameField(field.id, next), { allowEmpty: true });
   const [menuOpen, setMenuOpen] = useState(false);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const itemRef = useRef<HTMLButtonElement>(null);
+  // Opening the menu moves focus onto its item, so the keyboard is already in the menu.
+  useEffect(() => {
+    if (menuOpen) itemRef.current?.focus();
+  }, [menuOpen]);
   const name = fieldTitle(field);
   const sectionId = `field-${field.id}`;
   // A line leaves the list when filed or sent to today, so focus goes to the field rather than falling to the page.
@@ -29,9 +35,16 @@ export function FieldTile({ field, today, focusTitle = false }: { field: Field; 
     if (e.key === 'Enter') e.currentTarget.blur();
   }
 
+  // Escape closes the menu from the button or from inside it, and focus goes back to the button.
+  function onHeaderKey(e: KeyboardEvent<HTMLElement>) {
+    if (e.key !== 'Escape' || !menuOpen) return;
+    setMenuOpen(false);
+    buttonRef.current?.focus();
+  }
+
   return (
     <section id={sectionId} className="field" aria-label={name} tabIndex={-1} ref={setNodeRef}>
-      <header className="field-header">
+      <header className="field-header" onKeyDown={onHeaderKey}>
         <input
           className="field-title"
           aria-label="Field title"
@@ -41,6 +54,7 @@ export function FieldTile({ field, today, focusTitle = false }: { field: Field; 
           {...title}
         />
         <button
+          ref={buttonRef}
           type="button"
           className="field-menu-button"
           aria-label={`${name} options`}
@@ -51,8 +65,9 @@ export function FieldTile({ field, today, focusTitle = false }: { field: Field; 
           ⋯
         </button>
         {menuOpen && (
-          <div className="field-menu" role="menu" onKeyDown={(e) => e.key === 'Escape' && setMenuOpen(false)}>
+          <div className="field-menu" role="menu">
             <button
+              ref={itemRef}
               type="button"
               role="menuitem"
               onClick={() => {
