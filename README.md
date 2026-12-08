@@ -43,7 +43,7 @@ Personal project, started in October 2026 as Today, a dot-grid journal. In Novem
 - **This week:** a short list of goals for the week in the second panel.
 - **Calendar:** a month where each day shows one ring per line, open or done. Write on any coming day and the line is on today's page when that day arrives. Past days are read only.
 - **Projects:** a board for each big piece of work, with one task in Doing, a Focus mode for that task, and a button to send it to today.
-- **Fields:** your own titled lists under This week for jobs with no date, and Admin is one of them. Drag a line from today into a field to keep it for later, send it back to today with >, and crossing one off files it under today.
+- **Fields:** your own titled lists under This week for jobs with no date. Jobs you already kept in Admin move into a field called Admin. Drag a line from today into a field to keep it for later, send it back to today with >, and crossing one off files it under today.
 - **Night pages:** dark colours, remembered per device.
 - **4am day boundary:** 02:30 on Friday still counts as Thursday.
 - **Optional sync:** sign in with a username and password and the same pages show up on every device.
@@ -120,9 +120,9 @@ npm run test:rls  # row-level security and sign-in tests (needs supabase start a
 
 | Suite | Tests | What it covers |
 |---|---|---|
-| Unit and component (Vitest) | 441 in 50 files | day rules, the calendar's month maths, ordering, the store, projects and their boards, the sync engine and loop, and the UI with Testing Library on fake-indexeddb |
-| Row-level security (Vitest) | 31 in 3 files | each table's policies against a real local Supabase: owners only, no hard deletes, signed-out visitors get nothing, account deletion |
-| End-to-end (Playwright) | 28 in 11 files, 39 runs across desktop Chrome and a Pixel 7 profile (some tests apply to one profile only) | writing, crossing off, reordering, the bin, notes, headings, the week, old pages, tomorrow, the calendar, a project step from its board to today and Done, field lines to and from today, night pages, and data surviving a reload |
+| Unit and component (Vitest) | 547 in 55 files | day rules, the calendar's month maths, ordering, the store, projects and their boards, the sync engine and loop, and the UI with Testing Library on fake-indexeddb |
+| Row-level security (Vitest) | 42 in 3 files | each table's policies against a real local Supabase: owners only, no hard deletes, signed-out visitors get nothing, account deletion |
+| End-to-end (Playwright) | 58 in 13 files, 39 runs across desktop Chrome and a Pixel 7 profile (some tests apply to one profile only) | writing, crossing off, reordering, the bin, notes, headings, the week, old pages, tomorrow, the calendar, a project step from its board to today and Done, field lines to and from today, night pages, and data surviving a reload |
 
 Unit tests run in the `Pacific/Auckland` time zone so the 4am rollover behaves the same on every machine.
 

@@ -24,7 +24,7 @@ export interface BinApi {
 // How long the undo slip stays, unless the pointer or focus is on it.
 export const SLIP_MS = 5000;
 
-// Goals live in their own table; today's, Tomorrow's, Admin's and old page lines are tasks, binned with their group.
+// Goals live in their own table; today's, Tomorrow's, field and old page lines are tasks, binned with their group.
 async function remove(line: BinnedLine): Promise<string[]> {
   if (line.from !== 'week') return binGroup(line.id);
   await deleteGoal(line.id);

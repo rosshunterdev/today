@@ -29,9 +29,9 @@ interface NotebookPageProps {
   // Whether the cursor starts in the writing line. Left out, it does on mouse/trackpad devices only:
   // phones can't raise the keyboard without a tap, so focusing there would only show the bar with no keyboard.
   startFocus?: boolean;
-  // Admin files a crossed-off job under today; left out, crossing off toggles done in place.
+  // A field's lines file a crossed-off line under today; left out, crossing off toggles done in place.
   onDone?: (task: Task) => void;
-  // Admin's > on each line that isn't a heading.
+  // A field's > on each line that isn't a heading.
   onMoveToday?: (task: Task, button: HTMLButtonElement) => void;
 }
 
