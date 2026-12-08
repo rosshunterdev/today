@@ -462,6 +462,123 @@ body {
   font-size: 0.875rem;
 }
 
+/* A field (D-049): the user's own list, under This week. Its title reads like the week's heading. */
+.field {
+  margin-top: 1.5rem;
+  outline: none;
+}
+
+.field-header {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 4.5rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.field-title {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: 400 1.625rem/1 var(--serif);
+  outline: none;
+}
+
+.field-title::placeholder {
+  color: var(--faint);
+  opacity: 1;
+}
+
+.field-title:focus-visible {
+  box-shadow: 0 2px 0 var(--clay);
+}
+
+.field-menu-button {
+  flex: none;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--meta);
+  font-size: 1.25rem;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.field-menu-button:hover,
+.field-menu-button[aria-expanded='true'] {
+  background: var(--wash);
+  color: var(--ink);
+}
+
+.field-menu-button:focus-visible {
+  outline: 2px solid var(--clay);
+  outline-offset: 2px;
+}
+
+.field-menu {
+  position: absolute;
+  top: 3.75rem;
+  right: 0;
+  z-index: 5;
+  padding: 0.25rem;
+  border: 1px solid var(--line-card);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: 0 8px 22px -8px var(--shadow);
+}
+
+.field-menu button {
+  display: block;
+  padding: 0.5rem 0.875rem;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--danger);
+  font: 500 0.875rem var(--sans);
+  cursor: pointer;
+}
+
+.field-menu button:hover,
+.field-menu button:focus-visible {
+  background: var(--wash);
+  outline: none;
+}
+
+.add-field {
+  margin-top: 1.5rem;
+  padding: 0.5rem 0.875rem;
+  border: 1px dashed var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--secondary);
+  font: 400 0.9375rem var(--sans);
+  cursor: pointer;
+  transition: border-color 150ms ease, color 150ms ease;
+}
+
+.add-field:hover {
+  border-color: var(--clay);
+  color: var(--ink);
+}
+
+.add-field:focus-visible {
+  outline: 2px solid var(--clay);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .field-menu-button,
+  .add-field {
+    transition: none;
+  }
+}
+
 .lines {
   margin: 0;
   padding: 0;
@@ -1478,21 +1595,6 @@ body:has(.kbd-bar) .slip-region {
     bottom: 1.5rem;
     z-index: 2;
   }
-
-  /* Admin is one scrolling panel with the bin inside it: held in its bottom-right corner while the jobs scroll. */
-  .admin {
-    display: flex;
-    flex-direction: column;
-  }
-
-  .admin .bin {
-    position: sticky;
-    right: auto;
-    bottom: 0;
-    flex: none;
-    align-self: flex-end;
-    margin-top: auto;
-  }
 }
 
 /* The calendar. A month of tiles; each tile is a small copy of its day's list, one ring per line. */
@@ -1750,8 +1852,7 @@ body:has(.kbd-bar) .slip-region {
 
 /* Projects overview: one card per project, its next task under its name. */
 .projects h1,
-.board h1,
-.admin h1 {
+.board h1 {
   margin: 1.5rem 0 0;
   font: 400 1.75rem/1.2 var(--serif);
   color: var(--title);

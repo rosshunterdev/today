@@ -7,7 +7,7 @@ describe('route', () => {
     ['#today', { view: 'today' }],
     ['#calendar', { view: 'calendar' }],
     ['#projects', { view: 'projects' }],
-    ['#admin', { view: 'admin' }],
+    ['#admin', { view: 'today' }],
     ['#project/abc-123', { view: 'project', id: 'abc-123' }],
     ['#project/', { view: 'projects' }],
     ['#project/100%', { view: 'projects' }],

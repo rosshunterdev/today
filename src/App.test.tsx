@@ -116,14 +116,14 @@ describe('App', () => {
     expect(await screen.findByRole('heading', { name: 'Projects', level: 1 })).toBeInTheDocument();
   });
 
-  it('opens Admin from the header and keeps it in the address', async () => {
-    const user = userEvent.setup();
+  it('has no Admin view any more: #admin opens Today, and Admin is a field beside the week', async () => {
+    const { coreField } = await import('./board/defaults');
+    await db.fields.put(coreField('admin', '2026-12-07T00:00:00.000Z'));
+    window.location.hash = '#admin';
     render(<App />);
-    await user.click(screen.getByRole('link', { name: 'Admin' }));
-    expect(window.location.hash).toBe('#admin');
-    expect(screen.getByRole('link', { name: 'Admin' })).toHaveAttribute('aria-current', 'page');
-    expect(await screen.findByRole('heading', { name: 'Admin', level: 1 })).toBeInTheDocument();
-    expect(screen.getByRole('textbox', { name: 'New job' })).toHaveAttribute('placeholder', 'anything to sort out?');
+    expect(screen.queryByRole('link', { name: 'Admin' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Today' })).toHaveAttribute('aria-current', 'page');
+    expect(await screen.findByRole('textbox', { name: 'Field title' })).toHaveValue('Admin');
   });
 
   it('opens a project board from its address', async () => {

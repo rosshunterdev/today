@@ -3,6 +3,7 @@ import type { LineSource } from '../order/drop';
 import { binGroup, restoreGroup } from '../store/tasks';
 import { deleteGoal, restoreGoal } from '../store/goals';
 import { fileFieldDone, unfileFieldDone, type FiledRow } from '../store/fieldLines';
+import { deleteField, restoreField } from '../store/fields';
 import { UndoSlip } from './UndoSlip';
 
 export interface BinnedLine {
@@ -15,6 +16,8 @@ export interface BinApi {
   bin: (line: BinnedLine) => Promise<void>;
   // A field: cross off a line and file it under today, with the same slip and undo.
   fileDone: (id: string, today: string, text: string) => Promise<void>;
+  // A field and its lines, with the same slip and undo.
+  binField: (id: string, title: string) => Promise<void>;
   undo: () => Promise<void>;
 }
 
@@ -29,7 +32,10 @@ async function remove(line: BinnedLine): Promise<string[]> {
 }
 const restore = (line: BinnedLine, ids: string[]) => (line.from === 'week' ? restoreGoal(line.id) : restoreGroup(ids));
 
-type Slip = { kind: 'bin'; line: BinnedLine; ids: string[] } | { kind: 'filed'; text: string; rows: FiledRow[] };
+type Slip =
+  | { kind: 'bin'; line: BinnedLine; ids: string[] }
+  | { kind: 'filed'; text: string; rows: FiledRow[] }
+  | { kind: 'field'; id: string; title: string; ids: string[] };
 
 const BinContext = createContext<BinApi | null>(null);
 
@@ -54,12 +60,20 @@ export function BinProvider({ children }: { children: ReactNode }) {
     setLast({ kind: 'filed', text, rows });
   }, []);
 
+  const binField = useCallback(async (id: string, title: string) => {
+    const ids = await deleteField(id);
+    if (ids === null) return;
+    setPaused(false);
+    setLast({ kind: 'field', id, title, ids });
+  }, []);
+
   const undo = useCallback(async () => {
     const slip = lastRef.current;
     if (!slip) return;
     setLast(null);
     if (slip.kind === 'bin') await restore(slip.line, slip.ids);
-    else await unfileFieldDone(slip.rows);
+    else if (slip.kind === 'filed') await unfileFieldDone(slip.rows);
+    else await restoreField(slip.id, slip.ids);
   }, []);
 
   // Each new bin starts the count again.
@@ -82,14 +96,14 @@ export function BinProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [last, undo]);
 
-  const api = useMemo(() => ({ bin, fileDone, undo }), [bin, fileDone, undo]);
+  const api = useMemo(() => ({ bin, fileDone, binField, undo }), [bin, fileDone, binField, undo]);
   return (
     <BinContext.Provider value={api}>
       {children}
       <UndoSlip
-        text={last ? (last.kind === 'bin' ? last.line.text : last.text) : null}
+        text={!last ? null : last.kind === 'bin' ? last.line.text : last.kind === 'filed' ? last.text : last.title}
         verb={last?.kind === 'filed' ? 'done' : 'binned'}
-        more={last ? (last.kind === 'bin' ? last.ids.length : last.rows.length) - 1 : 0}
+        more={!last ? 0 : last.kind === 'bin' ? last.ids.length - 1 : last.kind === 'filed' ? last.rows.length - 1 : last.ids.length}
         onUndo={() => void undo()} onPause={setPaused} />
     </BinContext.Provider>
   );

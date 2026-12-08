@@ -77,7 +77,7 @@ export function placeBack(old: string[], live: { position: string }[]): string[]
 // Where a move really lands, and the indent a lone indented line ends with (null: keep each line's own).
 // A block never lands among a group's details: it goes after them, so it never splits a group.
 // A lone indented line stays indented when the line just above or below is a detail; otherwise it stands alone.
-// Sent to the end of a page (>, the Admin tray, a drop on a list or corner), it always stands alone.
+// Sent to the end of a page (>, a drop on a field, a list or a corner), it always stands alone.
 export function landing(
   lines: GroupLine[],
   index: number,

@@ -6,6 +6,7 @@ import { DayHeader } from './ui/DayHeader';
 import { NotebookPage } from './ui/NotebookPage';
 import { DragBoard } from './ui/DragBoard';
 import { WeekNote } from './ui/WeekNote';
+import { FieldTiles } from './ui/FieldTile';
 import { OldPages } from './ui/OldPages';
 import { TomorrowSection } from './ui/TomorrowSection';
 import { nextDay } from './day/logicalDay';
@@ -19,7 +20,6 @@ import { AppHeader, type View } from './ui/AppHeader';
 import { CalendarView } from './ui/CalendarView';
 import { ProjectsView } from './ui/ProjectsView';
 import { ProjectBoard } from './ui/ProjectBoard';
-import { AdminView } from './ui/AdminView';
 import { routeFromHash, type Route } from './ui/route';
 import { SplitHandle } from './ui/SplitHandle';
 import { FoldedWeek } from './ui/FoldedWeek';
@@ -71,9 +71,7 @@ export function App() {
     <BinProvider>
       <div className="app">
         <AppHeader view={view} onView={(v) => setRoute({ view: v })} />
-        {route.view === 'admin' ? (
-          <AdminView today={today} />
-        ) : route.view === 'calendar' ? (
+        {route.view === 'calendar' ? (
           <CalendarView today={today} />
         ) : route.view === 'projects' ? (
           <ProjectsView today={today} />
@@ -98,12 +96,13 @@ export function App() {
                 <PageCorner to="week" label={moreLabel} onTurn={() => turn('more')} />
               </TodayPage>
               <SplitHandle split={{ ...split, folded }} onChange={changeSplit} controls="more-page" />
-              <aside id="more-page" className="page more-page" aria-label="This week and old pages">
+              <aside id="more-page" className="page more-page" aria-label="This week, fields and old pages">
                 {folded ? (
                   <FoldedWeek onOpen={() => changeSplit({ ...split, folded: false })} />
                 ) : (
                   <>
                     <WeekNote week={week} />
+                    <FieldTiles today={today} />
                     <OldPages pages={pages} today={today} />
                     <PageCorner to="today" label="back to today" onTurn={() => turn('today')} />
                   </>
